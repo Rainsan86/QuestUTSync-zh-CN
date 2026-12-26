@@ -214,9 +214,9 @@ impl CalibrationEngine {
                 self.log(
                     LogLevel::Success,
                     if has_ov {
-                        "[OpenVR] Connected to SteamVR (Dashboard Overlay enabled)."
+                        "[OpenVR] 已连接 SteamVR（仪表盘叠加层已启用）。"
                     } else {
-                        "[OpenVR] Connected to SteamVR (Background mode)."
+                        "[OpenVR] 已连接 SteamVR（后台模式）。"
                     },
                 );
                 true
@@ -243,7 +243,7 @@ impl CalibrationEngine {
         self.log(
             LogLevel::Info,
             format!(
-                "[Calibration.json] Loaded Pos=({:.3}, {:.3}, {:.3})",
+                "[Calibration.json] 已加载 Pos=({:.3}, {:.3}, {:.3})",
                 cal.position.x, cal.position.y, cal.position.z
             ),
         );
@@ -265,11 +265,11 @@ impl CalibrationEngine {
             self.editor_ypr[2],
             self.active_cal.scale,
         );
-        self.send_manual_calibration(cal, "Manual transform");
+        self.send_manual_calibration(cal, "手动变换");
     }
 
     pub fn reset_calibration_to_identity(&mut self) {
-        self.send_manual_calibration(CalibrationTransform::IDENTITY, "Identity reset");
+        self.send_manual_calibration(CalibrationTransform::IDENTITY, "单位变换重置");
     }
 
     fn send_manual_calibration(&mut self, cal: CalibrationTransform, label: &str) {
@@ -277,7 +277,7 @@ impl CalibrationEngine {
         if self.dry_run {
             self.log(
                 LogLevel::Info,
-                format!("[Dry Run] {label} computed (not sent to pipe)."),
+                format!("[模拟运行] {label} 已计算（未发送到管道）。"),
             );
             self.last_sync_kind = Some(SyncResultKind::DryRun);
             return;
@@ -293,12 +293,12 @@ impl CalibrationEngine {
             SendOutcome::Unconfirmed(msg) => {
                 self.last_sent_cal = None;
                 self.last_sync_kind = Some(SyncResultKind::Unconfirmed);
-                self.log(LogLevel::Warn, format!("[Unconfirmed] {msg}"));
+                self.log(LogLevel::Warn, format!("[未确认] {msg}"));
                 self.beep(440, 300, 0, 0);
             }
             SendOutcome::Failed(msg) => {
                 self.last_sync_kind = Some(SyncResultKind::Failed);
-                self.log(LogLevel::Error, format!("[Pipe Warning] {msg}"));
+                self.log(LogLevel::Error, format!("[管道警告] {msg}"));
             }
         }
     }
@@ -339,7 +339,7 @@ impl CalibrationEngine {
         }
 
         if self.vr.as_ref().is_some_and(|v| v.poll_quit_requested()) {
-            self.disconnect_vr("SteamVR shutting down; disconnected.");
+            self.disconnect_vr("SteamVR 正在关闭，已断开连接。");
             return false;
         }
 
@@ -385,12 +385,12 @@ impl CalibrationEngine {
             if self.last_device_count_log != cnt {
                 let msg = if frame.connected_tracker_count > 3 {
                     format!(
-                        "[Waiting] {} FBT Ultimate Trackers active (need 3: waist + feet). Mark your Left/Right Hand Sleeve trackers with [L Hand]/[R Hand] to exclude them.",
+                        "[等待中] 检测到 {} 个 FBT Ultimate 追踪器（需要 3 个：腰部 + 双脚）。请用 [L Hand]/[R Hand] 标记左右手袖套追踪器以将其排除。",
                         frame.connected_tracker_count
                     )
                 } else {
                     format!(
-                        "[Waiting] Found HMD={}, Ultimate Trackers={}/3...",
+                        "[等待中] 已检测到头显={}，Ultimate 追踪器={}/3...",
                         frame.has_connected_hmd, frame.connected_tracker_count
                     )
                 };
@@ -409,7 +409,7 @@ impl CalibrationEngine {
             self.log(
                 LogLevel::Success,
                 format!(
-                    "[Tracked] HMD ({}) + 3 Ultimate Trackers ({}, {}, {}) active.",
+                    "[已追踪] 头显（{}）+ 3 个 Ultimate 追踪器（{}, {}, {}）均正常。",
                     frame.hmd_serial,
                     frame.solver_serials[0],
                     frame.solver_serials[1],
@@ -452,7 +452,7 @@ impl CalibrationEngine {
             if self.armed_timer > ARMED_TIMEOUT_SECONDS {
                 self.log(
                     LogLevel::Info,
-                    "[Timeout] No leg lift detected within 4.5s. Returning to standby.",
+                    "[超时] 4.5 秒内未检测到抬腿，返回待机状态。",
                 );
                 self.baseline = None;
                 self.phase = DetectorPhase::StandStill;
@@ -466,7 +466,7 @@ impl CalibrationEngine {
             if hmd_drift > HEAD_MAX_MOVE_DURING_LIFT || waist_drop > WAIST_MAX_DROP_DURING_LIFT {
                 self.log(
                     LogLevel::Warn,
-                    "[Reset] Body moved/crouched during leg-lift window. Stand still to re-arm.",
+                    "[重置] 抬腿检测期间身体移动或下蹲。请保持静止以重新就绪。",
                 );
                 self.baseline = None;
                 self.phase = DetectorPhase::StandStill;
@@ -553,7 +553,7 @@ impl CalibrationEngine {
                     };
                     self.log(
                         LogLevel::Accent,
-                        "[Armed] Standing baseline locked! Lift your LEFT leg (>10 cm) now (lifting the right one flips the result 180 deg)...",
+                        "[已就绪] 站立基线已锁定！立即抬起左腿（>10 cm）（抬右脚会使结果翻转 180°）...",
                     );
                     self.beep(660, 120, 0, 0);
                 } else {
@@ -591,7 +591,7 @@ impl CalibrationEngine {
         self.log(
             LogLevel::Accent,
             format!(
-                "[Leg Lift Detected!] Left Foot = {} (+{:.1} cm), Right Foot = {}, Waist = {}",
+                "[检测到抬腿！] 左脚 = {}（+{:.1} cm），右脚 = {}，腰部 = {}",
                 frame.solver_serials[lifted_idx],
                 rise_m * 100.0,
                 frame.solver_serials[planted_idx],
@@ -600,9 +600,9 @@ impl CalibrationEngine {
         );
 
         self.assigned_roles.clear();
-        self.assigned_roles.insert(frame.solver_serials[waist_idx].clone(), "Waist");
-        self.assigned_roles.insert(frame.solver_serials[lifted_idx].clone(), "Left Foot");
-        self.assigned_roles.insert(frame.solver_serials[planted_idx].clone(), "Right Foot");
+        self.assigned_roles.insert(frame.solver_serials[waist_idx].clone(), "腰部");
+        self.assigned_roles.insert(frame.solver_serials[lifted_idx].clone(), "左脚");
+        self.assigned_roles.insert(frame.solver_serials[planted_idx].clone(), "右脚");
 
         let disk_mtime = pipe::file_mtime(&self.calib_path);
         let current_cal = match (self.last_sent_cal, self.last_cal_file_mtime) {
@@ -631,7 +631,7 @@ impl CalibrationEngine {
         self.log(
             LogLevel::Info,
             format!(
-                "[Solver] Delta Yaw = {:.2} deg, Delta Pos = ({:.3}, {:.3}, {:.3})",
+                "[解算器] 偏航角变化 = {:.2} 度，位置变化 = ({:.3}, {:.3}, {:.3})",
                 delta.yaw_degrees(),
                 delta.translation.x,
                 delta.translation.y,
@@ -641,7 +641,7 @@ impl CalibrationEngine {
         self.log(
             LogLevel::Info,
             format!(
-                "[Solver] New Global -> Pos=({:.3}, {:.3}, {:.3}), RotXYZW=({:.4}, {:.4}, {:.4}, {:.4})",
+                "[解算器] 新全局变换 -> Pos=({:.3}, {:.3}, {:.3}), RotXYZW=({:.4}, {:.4}, {:.4}, {:.4})",
                 new_cal.position.x,
                 new_cal.position.y,
                 new_cal.position.z,
@@ -653,7 +653,7 @@ impl CalibrationEngine {
         );
 
         let kind = if self.dry_run {
-            self.log(LogLevel::Info, "[Dry Run] Computed alignment; pipe not written.");
+            self.log(LogLevel::Info, "[模拟运行] 已计算对齐变换；未写入管道。");
             SyncResultKind::DryRun
         } else {
             if let Some(vr) = self.vr.as_ref() {
@@ -662,8 +662,8 @@ impl CalibrationEngine {
                     &frame.solver_paths[lifted_idx],
                     &frame.solver_paths[planted_idx],
                 ) {
-                    Ok(msg) => self.log(LogLevel::Info, format!("[SteamVR Roles] {msg}")),
-                    Err(err) => self.log(LogLevel::Warn, format!("[SteamVR Roles Warning] {err}")),
+                    Ok(msg) => self.log(LogLevel::Info, format!("[SteamVR 角色] {msg}")),
+                    Err(err) => self.log(LogLevel::Warn, format!("[SteamVR 角色警告] {err}")),
                 }
             }
 
@@ -672,19 +672,19 @@ impl CalibrationEngine {
                     self.last_sent_cal = Some(new_cal);
                     self.last_cal_file_mtime = pipe::file_mtime(&self.calib_path);
                     self.sync_count += 1;
-                    self.log(LogLevel::Success, format!("[Synced!] {msg}"));
+                    self.log(LogLevel::Success, format!("[同步成功！] {msg}"));
                     self.beep(880, 110, 1320, 160);
                     SyncResultKind::Synced
                 }
                 SendOutcome::Unconfirmed(msg) => {
                     // Not confirmed applied: never compose the next sync on top of it, re-read Calibration.json instead.
                     self.last_sent_cal = None;
-                    self.log(LogLevel::Warn, format!("[Unconfirmed] {msg}"));
+                    self.log(LogLevel::Warn, format!("[未确认] {msg}"));
                     self.beep(440, 350, 0, 0);
                     SyncResultKind::Unconfirmed
                 }
                 SendOutcome::Failed(msg) => {
-                    self.log(LogLevel::Error, format!("[Pipe Warning] {msg}"));
+                    self.log(LogLevel::Error, format!("[管道警告] {msg}"));
                     SyncResultKind::Failed
                 }
             }

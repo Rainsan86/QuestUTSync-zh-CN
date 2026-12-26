@@ -144,11 +144,11 @@ impl SleeveBridge {
         self.last_mtime = fs::metadata(&self.config_path)
             .ok()
             .and_then(|m| m.modified().ok());
-        let side = if is_left { "Left Hand Sleeve" } else { "Right Hand Sleeve" };
+        let side = if is_left { "左手袖套" } else { "右手袖套" };
         let msg = if already {
-            format!("Cleared {side} assignment for {serial} (returned to FBT pool).")
+            format!("已清除 {serial} 的{side}分配（已归还 FBT 池）。")
         } else {
-            format!("Assigned {serial} as {side} (excluded from 3-tracker FBT sync).")
+            format!("已将 {serial} 分配为{side}（已从 3 追踪器 FBT 同步中排除）。")
         };
         self.status_note = Some(msg.clone());
         Ok(msg)
@@ -170,9 +170,9 @@ impl SleeveBridge {
             .ok()
             .and_then(|m| m.modified().ok());
         let msg = if is_left {
-            format!("Swapped Left shoulders: L1={}, L2={}", self.l1, self.l2)
+            format!("已交换左侧肩键：L1={}, L2={}", self.l1, self.l2)
         } else {
-            format!("Swapped Right shoulders: R1={}, R2={}", self.r1, self.r2)
+            format!("已交换右侧肩键：R1={}, R2={}", self.r1, self.r2)
         };
         self.status_note = Some(msg.clone());
         Ok(msg)
@@ -203,14 +203,14 @@ impl SleeveBridge {
             self.ui_running = true;
             self.streaming = enabled;
             let msg = if enabled {
-                "Started SleeveJoyConVR 120 Hz Hand Bridge.".to_string()
+                "已启动 SleeveJoyConVR 120 Hz 手部桥接。".to_string()
             } else {
-                "Paused SleeveJoyConVR Hand Bridge.".to_string()
+                "已暂停 SleeveJoyConVR 手部桥接。".to_string()
             };
             self.status_note = Some(msg.clone());
             Ok(msg)
         } else {
-            Err("Could not reach SleeveJoyConVR on 127.0.0.1:21339.".to_string())
+            Err("无法连接到 127.0.0.1:21339 上的 SleeveJoyConVR。".to_string())
         }
     }
 
@@ -220,17 +220,17 @@ impl SleeveBridge {
             let _ = Command::new("cmd")
                 .args(["/C", "start", "", &format!("http://{SLEEVE_UI_ADDR}")])
                 .spawn();
-            Ok("Opened SleeveJoyConVR Control Center in browser.".to_string())
+            Ok("已在浏览器中打开 SleeveJoyConVR 控制中心。".to_string())
         } else {
             self.spawn_sleeve_app(true)?;
             self.ui_running = true;
-            Ok("Launched SleeveJoyConVR Control Center.".to_string())
+            Ok("已启动 SleeveJoyConVR 控制中心。".to_string())
         }
     }
 
     fn spawn_sleeve_app(&self, open_browser: bool) -> Result<(), String> {
         let exe = find_sleeve_app_exe().ok_or_else(|| {
-            r"sleeve-app.exe not found in G:\Handtracking + Switch controllers\target\release\"
+            r"未在 G:\Handtracking + Switch controllers\target\release\ 中找到 sleeve-app.exe"
                 .to_string()
         })?;
         let mut cmd = Command::new(&exe);
@@ -248,7 +248,7 @@ impl SleeveBridge {
         }
         cmd.spawn()
             .map(|_| ())
-            .map_err(|e| format!("Failed launching {}: {e}", exe.display()))
+            .map_err(|e| format!("启动 {} 失败：{e}", exe.display()))
     }
 }
 
@@ -306,7 +306,7 @@ fn save_json(path: &Path, val: &Value) -> Result<(), String> {
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
     let pretty = serde_json::to_string_pretty(val).map_err(|e| e.to_string())?;
-    fs::write(path, pretty).map_err(|e| format!("Failed saving {}: {e}", path.display()))
+    fs::write(path, pretty).map_err(|e| format!("保存 {} 失败：{e}", path.display()))
 }
 
 fn http_request(method: &str, path: &str, body: Option<&str>) -> Option<String> {

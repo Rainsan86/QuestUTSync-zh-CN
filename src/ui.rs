@@ -18,7 +18,37 @@ pub struct UiActions {
     pub show_in_dashboard: bool,
 }
 
+fn install_cjk_fonts(ctx: &egui::Context) {
+    // egui 默认字体不含中文字形，运行时加载系统自带中文字体作为回退。
+    let candidates = [
+        r"C:\Windows\Fonts\msyh.ttc",
+        r"C:\Windows\Fonts\msyhbd.ttc",
+        r"C:\Windows\Fonts\simhei.ttf",
+        r"C:\Windows\Fonts\Deng.ttf",
+        r"C:\Windows\Fonts\simsun.ttc",
+    ];
+    let mut fonts = egui::FontDefinitions::default();
+    for path in candidates {
+        if let Ok(bytes) = std::fs::read(path) {
+            fonts.font_data.insert(
+                "cjk".to_owned(),
+                std::sync::Arc::new(egui::FontData::from_owned(bytes)),
+            );
+            for family in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
+                fonts
+                    .families
+                    .entry(family)
+                    .or_default()
+                    .push("cjk".to_owned());
+            }
+            break;
+        }
+    }
+    ctx.set_fonts(fonts);
+}
+
 pub fn apply_style(ctx: &egui::Context) {
+    install_cjk_fonts(ctx);
     let mut visuals = egui::Visuals::dark();
     visuals.window_fill = BG_DARK;
     visuals.panel_fill = BG_DARK;
@@ -70,7 +100,7 @@ pub fn draw(
                 pill(
                     ui,
                     if in_vr_overlay {
-                        "VR Dashboard"
+                        "VR 仪表盘"
                     } else {
                         "tracker_setup_lite.exe"
                     },
@@ -84,27 +114,27 @@ pub fn draw(
                 let snap = &engine.scan_snapshot;
                 let (srv_lbl, srv_bg, srv_fg) = match snap.server_state {
                     ServerState::Running if snap.launched_standalone => (
-                        "Server: Standalone",
+                        "服务器：独立模式",
                         Color32::from_rgb(16, 62, 48),
                         ACCENT_GREEN,
                     ),
                     ServerState::Running => (
-                        "Server: Online",
+                        "服务器：在线",
                         Color32::from_rgb(16, 62, 48),
                         ACCENT_GREEN,
                     ),
                     ServerState::Launching | ServerState::Checking => (
-                        "Server: Starting...",
+                        "服务器：启动中...",
                         Color32::from_rgb(72, 54, 16),
                         ACCENT_AMBER,
                     ),
                     ServerState::Offline => (
-                        "Server: Offline",
+                        "服务器：离线",
                         Color32::from_rgb(76, 26, 30),
                         ACCENT_RED,
                     ),
                     ServerState::NotInstalled => (
-                        "Server: Missing",
+                        "服务器：未安装",
                         Color32::from_rgb(76, 26, 30),
                         ACCENT_RED,
                     ),
@@ -115,7 +145,7 @@ pub fn draw(
                 let vr_ok = engine.vr.is_some();
                 pill(
                     ui,
-                    if vr_ok { "SteamVR: Connected" } else { "SteamVR: Offline" },
+                    if vr_ok { "SteamVR：已连接" } else { "SteamVR：未连接" },
                     if vr_ok {
                         Color32::from_rgb(16, 62, 48)
                     } else {
@@ -128,7 +158,7 @@ pub fn draw(
                 if !in_vr_overlay {
                     pill(
                         ui,
-                        if overlay_ready { "Overlay: Active" } else { "Overlay: Off" },
+                        if overlay_ready { "叠加层：已启用" } else { "叠加层：关闭" },
                         if overlay_ready {
                             Color32::from_rgb(15, 58, 78)
                         } else {
@@ -148,28 +178,31 @@ pub fn draw(
                 } else {
                     (Color32::from_rgb(72, 54, 16), ACCENT_AMBER)
                 };
-                pill(ui, &format!("FBT: {cnt}/3"), t_bg, t_fg);
+                pill(ui, &format!("FBT：{cnt}/3"), t_bg, t_fg);
                 if hand_cnt > 0 {
                     pill(
                         ui,
-                        &format!("Hands: {hand_cnt}"),
+                        &format!("手部：{hand_cnt}"),
                         Color32::from_rgb(20, 56, 78),
                         ACCENT_CYAN,
                     );
                 }
 
+            });
+            ui.horizontal(|ui| {
+                let vr_ok = engine.vr.is_some();
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if !vr_ok {
-                        if ui.button("Connect SteamVR").clicked() {
+                        if ui.button("连接 SteamVR").clicked() {
                             actions.reconnect_vr = true;
                         }
                     } else if !in_vr_overlay && overlay_ready {
-                        if ui.button("Open in VR").clicked() {
+                        if ui.button("在 VR 中打开").clicked() {
                             actions.show_in_dashboard = true;
                         }
                     }
-                    ui.checkbox(&mut engine.dry_run, "Dry Run");
-                    ui.checkbox(&mut engine.audio_beeps, "Audio");
+                    ui.checkbox(&mut engine.dry_run, "模拟运行");
+                    ui.checkbox(&mut engine.audio_beeps, "音效");
                 });
             });
         });
@@ -218,12 +251,12 @@ fn draw_reference_space(ui: &mut egui::Ui, engine: &CalibrationEngine) {
     card(ui, |ui| {
         ui.horizontal(|ui| {
             ui.label(
-                RichText::new("Reference Space")
+                RichText::new("参考空间")
                     .strong()
                     .size(14.0)
                     .color(ACCENT_CYAN),
             );
-            ui.label(RichText::new("Quest / HMD").size(12.0).color(TEXT_MUTED));
+            ui.label(RichText::new("Quest / 头显").size(12.0).color(TEXT_MUTED));
         });
         ui.separator();
 
@@ -234,7 +267,7 @@ fn draw_reference_space(ui: &mut egui::Ui, engine: &CalibrationEngine) {
                     engine
                         .vr_error
                         .as_deref()
-                        .unwrap_or("Start SteamVR to read headset poses."),
+                        .unwrap_or("启动 SteamVR 以读取头显姿态。"),
                 )
                 .color(TEXT_MUTED),
             );
@@ -242,12 +275,12 @@ fn draw_reference_space(ui: &mut egui::Ui, engine: &CalibrationEngine) {
         }
 
         if !f.has_connected_hmd {
-            ui.label(RichText::new("No headset detected in SteamVR.").color(ACCENT_AMBER));
+            ui.label(RichText::new("SteamVR 中未检测到头显。").color(ACCENT_AMBER));
             return;
         }
 
         let status_color = if f.has_hmd { ACCENT_GREEN } else { ACCENT_AMBER };
-        let status_text = if f.has_hmd { "Tracking" } else { "Pose Invalid" };
+        let status_text = if f.has_hmd { "追踪中" } else { "姿态无效" };
         ui.horizontal(|ui| {
             ui.label(RichText::new("●").color(status_color));
             ui.label(
@@ -270,18 +303,18 @@ fn draw_reference_space(ui: &mut egui::Ui, engine: &CalibrationEngine) {
                 .num_columns(2)
                 .spacing([12.0, 3.0])
                 .show(ui, |ui| {
-                    ui.label(RichText::new("Position (m)").color(TEXT_MUTED).size(12.0));
+                    ui.label(RichText::new("位置 (m)").color(TEXT_MUTED).size(12.0));
                     ui.monospace(format!(
                         "{:+.3}, {:+.3}, {:+.3}",
                         f.hmd_pos.x, f.hmd_pos.y, f.hmd_pos.z
                     ));
                     ui.end_row();
 
-                    ui.label(RichText::new("Facing Yaw").color(TEXT_MUTED).size(12.0));
+                    ui.label(RichText::new("朝向偏航角").color(TEXT_MUTED).size(12.0));
                     ui.monospace(format!("{:+.1}°", yaw_deg));
                     ui.end_row();
 
-                    ui.label(RichText::new("Motion").color(TEXT_MUTED).size(12.0));
+                    ui.label(RichText::new("运动").color(TEXT_MUTED).size(12.0));
                     let still = f.hmd_linear_speed < 0.04 && f.hmd_angular_speed < 0.12;
                     ui.label(
                         RichText::new(format!(
@@ -303,13 +336,13 @@ fn draw_target_space(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
     card(ui, |ui| {
         ui.horizontal(|ui| {
             ui.label(
-                RichText::new("Target Space")
+                RichText::new("目标空间")
                     .strong()
                     .size(14.0)
                     .color(ACCENT_GREEN),
             );
             ui.label(
-                RichText::new("Vive Ultimate Trackers (click L/R to mark Hand Sleeves)")
+                RichText::new("Vive Ultimate 追踪器（点击 L/R 标记手部袖套）")
                     .size(11.5)
                     .color(TEXT_MUTED),
             );
@@ -317,7 +350,7 @@ fn draw_target_space(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
         ui.separator();
 
         if engine.vr.is_none() {
-            ui.label(RichText::new("Waiting for SteamVR connection...").color(TEXT_MUTED));
+            ui.label(RichText::new("正在等待 SteamVR 连接...").color(TEXT_MUTED));
             return;
         }
 
@@ -326,7 +359,7 @@ fn draw_target_space(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
 
         if trackers.is_empty() {
             ui.label(
-                RichText::new("No Vive Ultimate Trackers detected. Turn on trackers in VIVE Hub.")
+                RichText::new("未检测到 Vive Ultimate 追踪器。请在 VIVE Hub 中开启追踪器。")
                     .color(ACCENT_AMBER),
             );
             return;
@@ -335,7 +368,7 @@ fn draw_target_space(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
         if fbt_cnt > 3 {
             ui.label(
                 RichText::new(format!(
-                    "⚠ {fbt_cnt} FBT trackers active (need 3). Click [L] / [R] below on your Hand Sleeve trackers to exclude them."
+                    "⚠ 当前有 {fbt_cnt} 个 FBT 追踪器（需要 3 个）。请点击下方手部袖套追踪器的 [L] / [R] 将其排除。"
                 ))
                 .size(12.0)
                 .color(ACCENT_RED),
@@ -358,7 +391,12 @@ fn draw_target_space(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
                 ui.label(RichText::new("●").color(dot_col));
                 ui.label(RichText::new(&trk.serial).monospace().size(12.0));
                 if let Some(hrole) = trk.hand_role {
-                    pill(ui, hrole, Color32::from_rgb(35, 42, 82), ACCENT_CYAN);
+                    let hrole_zh = match hrole {
+                        "L Hand" => "左手袖套",
+                        "R Hand" => "右手袖套",
+                        other => other,
+                    };
+                    pill(ui, hrole_zh, Color32::from_rgb(35, 42, 82), ACCENT_CYAN);
                 } else if let Some(&role) = engine.assigned_roles.get(&trk.serial) {
                     pill(ui, role, Color32::from_rgb(20, 62, 82), ACCENT_CYAN);
                 }
@@ -370,7 +408,7 @@ fn draw_target_space(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
                     .fill(if is_r { Color32::from_rgb(251, 113, 133) } else { BG_SUBTLE });
                     if ui
                         .add(r_btn)
-                        .on_hover_text("Assign as Right Hand Sleeve tracker (exclude from FBT)")
+                        .on_hover_text("设为右手袖套追踪器（从 FBT 中排除）")
                         .clicked()
                     {
                         pending_toggle = Some((false, trk.serial.clone()));
@@ -382,7 +420,7 @@ fn draw_target_space(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
                     .fill(if is_l { ACCENT_CYAN } else { BG_SUBTLE });
                     if ui
                         .add(l_btn)
-                        .on_hover_text("Assign as Left Hand Sleeve tracker (exclude from FBT)")
+                        .on_hover_text("设为左手袖套追踪器（从 FBT 中排除）")
                         .clicked()
                     {
                         pending_toggle = Some((true, trk.serial.clone()));
@@ -407,7 +445,7 @@ fn draw_target_space(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
                                 .color(TEXT_MUTED),
                         );
                     } else {
-                        ui.label(RichText::new("No Pose").size(11.5).color(ACCENT_AMBER));
+                        ui.label(RichText::new("无姿态").size(11.5).color(ACCENT_AMBER));
                     }
                 });
             });
@@ -432,7 +470,7 @@ fn draw_room_scan_card(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
     card(ui, |ui| {
         ui.horizontal(|ui| {
             ui.label(
-                RichText::new("Room Scan & Tracker Pairing")
+                RichText::new("房间扫描与追踪器配对")
                     .strong()
                     .size(15.0)
                     .color(Color32::WHITE),
@@ -440,38 +478,38 @@ fn draw_room_scan_card(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
 
             let (map_lbl, map_bg, map_fg) = match snap.server_state {
                 ServerState::NotInstalled => (
-                    "VIVE Runtime Not Found",
+                    "未找到 VIVE 运行时",
                     Color32::from_rgb(76, 26, 30),
                     ACCENT_RED,
                 ),
                 ServerState::Offline => (
-                    "Server Offline",
+                    "服务器离线",
                     Color32::from_rgb(76, 26, 30),
                     ACCENT_RED,
                 ),
                 ServerState::Launching | ServerState::Checking => (
-                    "Starting Server...",
+                    "正在启动服务器...",
                     Color32::from_rgb(72, 54, 16),
                     ACCENT_AMBER,
                 ),
                 ServerState::Running => match snap.map_state {
                     MapState::Ready => (
-                        "Map: Ready",
+                        "地图：就绪",
                         Color32::from_rgb(16, 62, 48),
                         ACCENT_GREEN,
                     ),
                     MapState::SetupRequired => (
-                        "Map: Scan Required",
+                        "地图：需要扫描",
                         Color32::from_rgb(72, 54, 16),
                         ACCENT_AMBER,
                     ),
                     MapState::NoTrackerConnected => (
-                        "No Tracker Connected",
+                        "未连接追踪器",
                         BG_SUBTLE,
                         TEXT_MUTED,
                     ),
                     MapState::Unknown(_) => (
-                        "Map: Checking",
+                        "地图：检查中",
                         BG_SUBTLE,
                         TEXT_MUTED,
                     ),
@@ -482,7 +520,7 @@ fn draw_room_scan_card(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
             if snap.server_state == ServerState::Running && snap.tracker_count > 0 {
                 pill(
                     ui,
-                    &format!("Dongle: {} tracker(s)", snap.tracker_count),
+                    &format!("接收器：{} 个追踪器", snap.tracker_count),
                     Color32::from_rgb(20, 56, 78),
                     ACCENT_CYAN,
                 );
@@ -491,7 +529,7 @@ fn draw_room_scan_card(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if scanning_or_busy {
                     let cancel_btn = egui::Button::new(
-                        RichText::new("Cancel Scan").strong().color(Color32::WHITE),
+                        RichText::new("取消扫描").strong().color(Color32::WHITE),
                     )
                     .fill(Color32::from_rgb(110, 38, 46));
                     if ui.add(cancel_btn).clicked() {
@@ -499,7 +537,7 @@ fn draw_room_scan_card(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
                     }
                     if matches!(snap.phase, ScanPhase::Scanning { .. }) {
                         let fin_btn = egui::Button::new(
-                            RichText::new("Finish & Save Map").strong().color(Color32::BLACK),
+                            RichText::new("完成并保存地图").strong().color(Color32::BLACK),
                         )
                         .fill(ACCENT_GREEN);
                         if ui.add(fin_btn).clicked() {
@@ -509,9 +547,9 @@ fn draw_room_scan_card(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
                 } else {
                     let needs_scan = snap.map_state == MapState::SetupRequired;
                     let label = if needs_scan {
-                        "Scan Room Now"
+                        "立即扫描房间"
                     } else {
-                        "Scan Room"
+                        "扫描房间"
                     };
                     let scan_btn = egui::Button::new(
                         RichText::new(label)
@@ -526,7 +564,7 @@ fn draw_room_scan_card(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
                     if ui
                         .add_enabled(snap.server_state != ServerState::NotInstalled, scan_btn)
                         .on_hover_text(
-                            "Start a room scan directly via ViveTrackerServer (no HTC app or headset needed)",
+                            "直接通过 ViveTrackerServer 启动房间扫描（无需 HTC 应用或头显）",
                         )
                         .clicked()
                     {
@@ -535,9 +573,9 @@ fn draw_room_scan_card(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
 
                     let pair_btn = egui::Button::new(
                         RichText::new(if snap.pairing_busy {
-                            "Pairing..."
+                            "配对中..."
                         } else {
-                            "Pair Tracker"
+                            "配对追踪器"
                         })
                         .strong()
                         .color(Color32::WHITE),
@@ -549,7 +587,7 @@ fn draw_room_scan_card(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
                             pair_btn,
                         )
                         .on_hover_text(
-                            "Auto-picks the next free dongle slot (1–5) and starts pairing mode. Hold tracker power button until LED blinks blue.",
+                            "自动选择下一个空闲接收器槽位（1–5）并进入配对模式。长按追踪器电源键，直到 LED 闪烁蓝光。",
                         )
                         .clicked()
                     {
@@ -557,7 +595,7 @@ fn draw_room_scan_card(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
                     }
 
                     if snap.server_state == ServerState::Offline {
-                        if ui.button("Start Tracker Server").clicked() {
+                        if ui.button("启动追踪器服务器").clicked() {
                             engine.scanner.launch_server();
                         }
                     }
@@ -571,25 +609,25 @@ fn draw_room_scan_card(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
             ScanPhase::Idle => {
                 let hint = match snap.server_state {
                     ServerState::NotInstalled => {
-                        "Install VIVE Hub runtime so ViveTrackerServer.exe is available."
+                        "请安装 VIVE Hub 运行时，以提供 ViveTrackerServer.exe。"
                     }
                     ServerState::Offline => {
-                        "ViveTrackerServer.exe is offline. Click 'Start Tracker Server' or 'Scan Room' to launch it silently."
+                        "ViveTrackerServer.exe 已离线。点击「启动追踪器服务器」或「扫描房间」可静默启动它。"
                     }
                     ServerState::Launching | ServerState::Checking => {
-                        "Launching ViveTrackerServer.exe silently in standalone mode (no VIVE Hub UI)..."
+                        "正在以独立模式静默启动 ViveTrackerServer.exe（不显示 VIVE Hub 界面）..."
                     }
                     ServerState::Running => match snap.map_state {
                         MapState::SetupRequired => {
-                            "No room map on trackers yet. Click 'Scan Room Now', then slowly pan/turn 1 tracker 360° around your room — audio cues guide you hands-free."
+                            "追踪器上尚无房间地图。点击「立即扫描房间」，然后手持 1 个追踪器缓慢环视房间 360°——音频提示会全程引导你，无需手动操作。"
                         }
                         MapState::NoTrackerConnected => {
-                            "Standalone tracker server is running. Turn on at least 1 VIVE Ultimate Tracker to scan or track."
+                            "独立追踪器服务器正在运行。请开启至少 1 个 VIVE Ultimate 追踪器以进行扫描或追踪。"
                         }
                         MapState::Ready => {
-                            "Room map is active on your trackers (no HTC app needed). Click 'Scan Room' anytime if lighting or furniture changed."
+                            "追踪器上的房间地图已生效（无需 HTC 应用）。如果光照或家具发生变化，可随时点击「扫描房间」。"
                         }
-                        MapState::Unknown(_) => "Connected to ViveTrackerServer.",
+                        MapState::Unknown(_) => "已连接到 ViveTrackerServer。",
                     },
                 };
                 ui.label(RichText::new(hint).size(12.0).color(TEXT_MUTED));
@@ -603,7 +641,7 @@ fn draw_room_scan_card(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
                         ui.label(
-                            RichText::new("Initializing room scan on tracker...")
+                            RichText::new("正在初始化追踪器房间扫描...")
                                 .strong()
                                 .color(ACCENT_CYAN),
                         );
@@ -631,7 +669,7 @@ fn draw_room_scan_card(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
                             ui.vertical(|ui| {
                                 ui.label(
                                     RichText::new(format!(
-                                        "SCANNING ROOM — {overall_pct}%  ({elapsed_s:.1}s)"
+                                        "正在扫描房间 — {overall_pct}%  ({elapsed_s:.1}s)"
                                     ))
                                     .strong()
                                     .size(15.0)
@@ -643,7 +681,7 @@ fn draw_room_scan_card(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
                                 );
                                 ui.label(
                                     RichText::new(format!(
-                                        "Host tracker: {host_serial}  •  Slowly pan 360° around your playspace (low & high walls)."
+                                        "主追踪器：{host_serial}  •  请缓慢环视游玩空间 360°（兼顾低处与高处墙面）。"
                                     ))
                                     .size(12.0)
                                     .color(Color32::from_rgb(220, 228, 240)),
@@ -652,7 +690,7 @@ fn draw_room_scan_card(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
                                 ui.add(
                                     egui::ProgressBar::new((*overall_pct as f32 / 100.0).clamp(0.0, 1.0))
                                         .text(format!(
-                                            "Coverage: {overall_pct}% / Target {target}%"
+                                            "覆盖率：{overall_pct}% / 目标 {target}%"
                                         ))
                                         .fill(if *overall_pct >= target {
                                             ACCENT_GREEN
@@ -667,7 +705,7 @@ fn draw_room_scan_card(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
                                         if *overspeed {
                                             pill(
                                                 ui,
-                                                "⚠ Moving too fast — slow down",
+                                                "⚠ 移动过快 — 请放慢速度",
                                                 Color32::from_rgb(76, 26, 30),
                                                 ACCENT_RED,
                                             );
@@ -675,7 +713,7 @@ fn draw_room_scan_card(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
                                         if *low_light {
                                             pill(
                                                 ui,
-                                                "⚠ Low light — brighten room",
+                                                "⚠ 光线不足 — 请提高房间亮度",
                                                 Color32::from_rgb(72, 54, 16),
                                                 ACCENT_AMBER,
                                             );
@@ -695,7 +733,7 @@ fn draw_room_scan_card(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
                         ui.label(
-                            RichText::new(format!("Saving & Syncing Map... ({elapsed_s:.1}s)"))
+                            RichText::new(format!("正在保存并同步地图... ({elapsed_s:.1}s)"))
                                 .strong()
                                 .size(14.5)
                                 .color(ACCENT_GREEN),
@@ -733,14 +771,14 @@ fn draw_room_scan_card(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
 
         if let Some(note) = &snap.pair_status {
             ui.add_space(5.0);
-            ui.label(RichText::new(format!("Pairing: {note}")).size(12.0).color(ACCENT_CYAN));
+            ui.label(RichText::new(format!("配对：{note}")).size(12.0).color(ACCENT_CYAN));
         }
 
         ui.add_space(6.0);
         ui.horizontal(|ui| {
-            ui.checkbox(&mut engine.scanner.auto_finish, "Auto-Finish at Target");
+            ui.checkbox(&mut engine.scanner.auto_finish, "达到目标后自动完成");
             ui.add_space(8.0);
-            ui.label(RichText::new("Target Quality:").size(12.0).color(TEXT_MUTED));
+            ui.label(RichText::new("目标质量：").size(12.0).color(TEXT_MUTED));
             let mut tq = engine.scanner.target_quality as i32;
             if ui
                 .add(egui::Slider::new(&mut tq, 50..=90).suffix("%"))
@@ -752,15 +790,15 @@ fn draw_room_scan_card(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
                 let can_pair =
                     snap.server_state != ServerState::NotInstalled && !snap.pairing_busy && !scanning_or_busy;
                 if ui
-                    .add_enabled(can_pair, egui::Button::new("Unpair").small())
-                    .on_hover_text("Unpair the selected dongle slot (1–5)")
+                    .add_enabled(can_pair, egui::Button::new("取消配对").small())
+                    .on_hover_text("取消所选接收器槽位（1–5）的配对")
                     .clicked()
                 {
                     engine.scanner.unpair_slot(engine.scanner.selected_slot);
                 }
                 if ui
-                    .add_enabled(can_pair, egui::Button::new("Pair Slot").small())
-                    .on_hover_text("Pair a tracker into the specific dongle slot (1–5)")
+                    .add_enabled(can_pair, egui::Button::new("配对槽位").small())
+                    .on_hover_text("将追踪器配对到指定接收器槽位（1–5）")
                     .clicked()
                 {
                     engine.scanner.pair_tracker(Some(engine.scanner.selected_slot));
@@ -788,16 +826,16 @@ fn draw_room_scan_card(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
                     if ui
                         .add(btn)
                         .on_hover_text(if occupied {
-                            format!("Dongle Slot #{} (Paired)", slot + 1)
+                            format!("接收器槽位 #{}（已配对）", slot + 1)
                         } else {
-                            format!("Dongle Slot #{} (Free)", slot + 1)
+                            format!("接收器槽位 #{}（空闲）", slot + 1)
                         })
                         .clicked()
                     {
                         engine.scanner.selected_slot = slot;
                     }
                 }
-                ui.label(RichText::new("Dongle Slot:").size(12.0).color(TEXT_MUTED));
+                ui.label(RichText::new("接收器槽位：").size(12.0).color(TEXT_MUTED));
             });
         });
     });
@@ -850,16 +888,16 @@ fn draw_calibration_card(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
     card(ui, |ui| {
         ui.horizontal(|ui| {
             ui.label(
-                RichText::new("Hands-Free Leg-Lift Calibration")
+                RichText::new("免手动抬腿校准")
                     .strong()
                     .size(15.0)
                     .color(Color32::WHITE),
             );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.checkbox(&mut engine.auto_sync, "Auto-Sync Enabled");
+                ui.checkbox(&mut engine.auto_sync, "启用自动同步");
                 if engine.sync_count > 0 {
                     ui.label(
-                        RichText::new(format!("Syncs: {}", engine.sync_count))
+                        RichText::new(format!("同步次数：{}", engine.sync_count))
                             .size(12.0)
                             .color(ACCENT_GREEN),
                     );
@@ -874,40 +912,40 @@ fn draw_calibration_card(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
             DetectorPhase::Disconnected => (
                 BG_SUBTLE,
                 TEXT_MUTED,
-                "SteamVR Disconnected".to_string(),
-                "Start SteamVR (or click Connect SteamVR above). Auto-retrying every 2s.".to_string(),
+                "SteamVR 未连接".to_string(),
+                "请启动 SteamVR（或点击上方的「连接 SteamVR」）。程序每 2 秒自动重试。".to_string(),
                 None,
             ),
             DetectorPhase::Paused => (
                 BG_SUBTLE,
                 TEXT_MUTED,
-                "Auto-Sync Paused".to_string(),
-                "Enable Auto-Sync or use the Manual Transform Editor below.".to_string(),
+                "自动同步已暂停".to_string(),
+                "请启用自动同步，或使用下方的手动变换编辑器。".to_string(),
                 None,
             ),
             DetectorPhase::WaitingForDevices => (
                 Color32::from_rgb(48, 39, 18),
                 ACCENT_AMBER,
                 format!(
-                    "Waiting for HMD + 3 Trackers ({}/3)",
+                    "等待头显 + 3 个追踪器（{}/3）",
                     engine.latest_frame.connected_tracker_count
                 ),
-                "Put on your headset and confirm all 3 trackers are tracking in VIVE Hub.".to_string(),
+                "请戴上头显，并确认 3 个追踪器均已在 VIVE Hub 中被追踪。".to_string(),
                 None,
             ),
             DetectorPhase::StandStill => (
                 Color32::from_rgb(20, 38, 52),
                 ACCENT_CYAN,
-                "Ready — Stand Upright & Look Straight Ahead".to_string(),
-                "Step 1: Hold still for 1.0s to arm.  Step 2: Lift your LEFT foot (>10 cm).".to_string(),
-                Some((0.0, "Hold still (0%)".to_string(), ACCENT_CYAN)),
+                "已就绪 — 请站直并目视前方".to_string(),
+                "第 1 步：保持静止 1.0 秒进入就绪状态。第 2 步：抬起左脚（>10 cm）。".to_string(),
+                Some((0.0, "保持静止 (0%)".to_string(), ACCENT_CYAN)),
             ),
             DetectorPhase::HoldingStill { progress } => (
                 Color32::from_rgb(16, 54, 72),
                 ACCENT_CYAN,
-                "Locking Standing Baseline...".to_string(),
-                "Keep standing still and looking straight ahead...".to_string(),
-                Some((*progress, format!("Arming... {:.0}%", progress * 100.0), ACCENT_CYAN)),
+                "正在锁定站立基线...".to_string(),
+                "请保持站立不动并目视前方...".to_string(),
+                Some((*progress, format!("就绪中... {:.0}%", progress * 100.0), ACCENT_CYAN)),
             ),
             DetectorPhase::Armed {
                 remaining_s,
@@ -915,11 +953,11 @@ fn draw_calibration_card(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
             } => (
                 Color32::from_rgb(12, 72, 68),
                 ACCENT_GREEN,
-                format!("ARMED — Lift Your LEFT Foot Now! ({remaining_s:.1}s)"),
-                "Keep right foot planted. Do NOT lift your right foot (it flips yaw 180°).".to_string(),
+                format!("已就绪 — 立即抬起左脚！({remaining_s:.1}s)"),
+                "右脚保持踩地。切勿抬右脚（否则偏航角会翻转 180°）。".to_string(),
                 Some((
                     (*max_rise_cm / 10.0).clamp(0.0, 1.0),
-                    format!("Foot rise: {max_rise_cm:.1} / 10.0 cm"),
+                    format!("抬脚高度：{max_rise_cm:.1} / 10.0 cm"),
                     ACCENT_GREEN,
                 )),
             ),
@@ -931,29 +969,29 @@ fn draw_calibration_card(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
                     SyncResultKind::Synced => (
                         Color32::from_rgb(16, 62, 48),
                         ACCENT_GREEN,
-                        format!("SYNCED! (Cooldown {remaining_s:.1}s)"),
+                        format!("同步成功！(冷却 {remaining_s:.1}s)"),
                     ),
                     SyncResultKind::Unconfirmed => (
                         Color32::from_rgb(72, 52, 16),
                         ACCENT_AMBER,
-                        format!("SENT — UNCONFIRMED BY VIVE HUB (Cooldown {remaining_s:.1}s)"),
+                        format!("已发送 — VIVE Hub 未确认 (冷却 {remaining_s:.1}s)"),
                     ),
                     SyncResultKind::DryRun => (
                         Color32::from_rgb(24, 48, 72),
                         ACCENT_CYAN,
-                        format!("DRY RUN COMPUTED (Cooldown {remaining_s:.1}s)"),
+                        format!("模拟运行计算完成 (冷却 {remaining_s:.1}s)"),
                     ),
                     SyncResultKind::Failed => (
                         Color32::from_rgb(76, 26, 30),
                         ACCENT_RED,
-                        format!("PIPE SEND FAILED (Cooldown {remaining_s:.1}s)"),
+                        format!("管道发送失败 (冷却 {remaining_s:.1}s)"),
                     ),
                 };
                 let delta_str = engine
                     .last_delta
                     .map(|d| {
                         format!(
-                            "Delta Yaw: {:+.2}°  •  Delta Pos: ({:+.3}, {:+.3}, {:+.3}) m",
+                            "偏航角变化：{:+.2}°  •  位置变化：({:+.3}, {:+.3}, {:+.3}) m",
                             d.yaw_degrees(),
                             d.translation.x,
                             d.translation.y,
@@ -991,17 +1029,17 @@ fn draw_calibration_card(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
 
         // Tuning & quick action row
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Feet Back Offset:").color(TEXT_MUTED));
+            ui.label(RichText::new("双脚后移偏移：").color(TEXT_MUTED));
             ui.add(
                 egui::Slider::new(&mut engine.feet_back_cm, -30.0..=30.0)
                     .suffix(" cm")
                     .step_by(0.5),
             );
-            if ui.small_button("0").on_hover_text("Reset offset to 0 cm").clicked() {
+            if ui.small_button("0").on_hover_text("将偏移重置为 0 cm").clicked() {
                 engine.feet_back_cm = 0.0;
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button("Reset Detector").clicked() {
+                if ui.button("重置检测器").clicked() {
                     engine.disarm();
                 }
             });
@@ -1013,22 +1051,22 @@ fn draw_sleeve_card(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
     card(ui, |ui| {
         ui.horizontal(|ui| {
             ui.label(
-                RichText::new("Hand Sleeves & Switch Joy-Cons")
+                RichText::new("手部袖套与 Switch Joy-Con")
                     .strong()
                     .size(14.0)
                     .color(Color32::WHITE),
             );
             let (bg, fg, lbl) = if engine.sleeve.streaming {
-                (Color32::from_rgb(16, 62, 48), ACCENT_GREEN, "VR Bridge: Streaming")
+                (Color32::from_rgb(16, 62, 48), ACCENT_GREEN, "VR 桥接：推流中")
             } else if engine.sleeve.ui_running {
-                (Color32::from_rgb(20, 56, 78), ACCENT_CYAN, "UI Running (Paused)")
+                (Color32::from_rgb(20, 56, 78), ACCENT_CYAN, "UI 运行中（已暂停）")
             } else {
-                (BG_SUBTLE, TEXT_MUTED, "Bridge: Idle")
+                (BG_SUBTLE, TEXT_MUTED, "桥接：空闲")
             };
             pill(ui, lbl, bg, fg);
 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button("Open Full Button/Offset UI").clicked() {
+                if ui.button("打开完整按键/偏移 UI").clicked() {
                     match engine.sleeve.open_sleeve_ui() {
                         Ok(msg) => engine.log(LogLevel::Accent, format!("[Sleeve] {msg}")),
                         Err(e) => engine.log(LogLevel::Error, format!("[Sleeve] {e}")),
@@ -1037,9 +1075,9 @@ fn draw_sleeve_card(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
                 let next_stream = !engine.sleeve.streaming;
                 let stream_btn = egui::Button::new(
                     RichText::new(if next_stream {
-                        "Start VR Hand Bridge"
+                        "启动 VR 手部桥接"
                     } else {
-                        "Stop VR Hand Bridge"
+                        "停止 VR 手部桥接"
                     })
                     .strong()
                     .color(if next_stream { Color32::BLACK } else { Color32::WHITE }),
@@ -1065,9 +1103,9 @@ fn draw_sleeve_card(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
                 .sleeve
                 .left_serial
                 .as_deref()
-                .unwrap_or("Auto (mark [L] above)");
+                .unwrap_or("自动（在上方标记 [L]）");
             cols[0].horizontal(|ui| {
-                ui.label(RichText::new("Left Sleeve:").color(ACCENT_CYAN).strong().size(12.5));
+                ui.label(RichText::new("左袖套：").color(ACCENT_CYAN).strong().size(12.5));
                 ui.monospace(l_ser);
             });
             cols[0].horizontal(|ui| {
@@ -1076,7 +1114,7 @@ fn draw_sleeve_card(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
                         .size(12.0)
                         .color(TEXT_MUTED),
                 );
-                if ui.small_button("Swap L1 ↔ L2").clicked() {
+                if ui.small_button("交换 L1 ↔ L2").clicked() {
                     match engine.sleeve.swap_shoulders(true) {
                         Ok(msg) => engine.log(LogLevel::Info, format!("[Sleeve] {msg}")),
                         Err(e) => engine.log(LogLevel::Error, format!("[Sleeve] {e}")),
@@ -1088,10 +1126,10 @@ fn draw_sleeve_card(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
                 .sleeve
                 .right_serial
                 .as_deref()
-                .unwrap_or("Auto (mark [R] above)");
+                .unwrap_or("自动（在上方标记 [R]）");
             cols[1].horizontal(|ui| {
                 ui.label(
-                    RichText::new("Right Sleeve:")
+                    RichText::new("右袖套：")
                         .color(Color32::from_rgb(251, 113, 133))
                         .strong()
                         .size(12.5),
@@ -1104,7 +1142,7 @@ fn draw_sleeve_card(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
                         .size(12.0)
                         .color(TEXT_MUTED),
                 );
-                if ui.small_button("Swap R1 ↔ R2").clicked() {
+                if ui.small_button("交换 R1 ↔ R2").clicked() {
                     match engine.sleeve.swap_shoulders(false) {
                         Ok(msg) => engine.log(LogLevel::Info, format!("[Sleeve] {msg}")),
                         Err(e) => engine.log(LogLevel::Error, format!("[Sleeve] {e}")),
@@ -1119,7 +1157,7 @@ fn draw_transform_editor(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
     card(ui, |ui| {
         ui.horizontal(|ui| {
             ui.label(
-                RichText::new("Edit Calibration Transform")
+                RichText::new("编辑校准变换")
                     .strong()
                     .size(14.0)
                     .color(Color32::WHITE),
@@ -1127,20 +1165,20 @@ fn draw_transform_editor(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
             if engine.editor_dirty {
                 pill(
                     ui,
-                    "Modified (not applied)",
+                    "已修改（未应用）",
                     Color32::from_rgb(72, 52, 16),
                     ACCENT_AMBER,
                 );
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button("Reset to Identity").clicked() {
+                if ui.button("重置为单位变换").clicked() {
                     engine.reset_calibration_to_identity();
                 }
-                if ui.button("Reload Calibration.json").clicked() {
+                if ui.button("重新加载 Calibration.json").clicked() {
                     engine.reload_calibration_from_disk();
                 }
                 let apply_btn = egui::Button::new(
-                    RichText::new("Apply to VIVE Hub").strong().color(Color32::BLACK),
+                    RichText::new("应用到 VIVE Hub").strong().color(Color32::BLACK),
                 )
                 .fill(ACCENT_CYAN);
                 if ui.add(apply_btn).clicked() {
@@ -1153,7 +1191,7 @@ fn draw_transform_editor(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
 
         let mut changed = false;
         ui.columns(2, |cols| {
-            cols[0].label(RichText::new("Translation (meters)").size(12.0).color(TEXT_MUTED));
+            cols[0].label(RichText::new("平移（米）").size(12.0).color(TEXT_MUTED));
             egui::Grid::new("pos_grid")
                 .num_columns(4)
                 .spacing([6.0, 4.0])
@@ -1180,12 +1218,12 @@ fn draw_transform_editor(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
                     }
                 });
 
-            cols[1].label(RichText::new("Rotation (degrees)").size(12.0).color(TEXT_MUTED));
+            cols[1].label(RichText::new("旋转（度）").size(12.0).color(TEXT_MUTED));
             egui::Grid::new("rot_grid")
                 .num_columns(4)
                 .spacing([6.0, 4.0])
                 .show(&mut cols[1], |ui| {
-                    for (i, label) in ["Yaw", "Pitch", "Roll"].iter().enumerate() {
+                    for (i, label) in ["偏航", "俯仰", "滚转"].iter().enumerate() {
                         ui.label(RichText::new(*label).strong());
                         if ui.small_button("-1°").clicked() {
                             engine.editor_ypr[i] -= 1.0;
@@ -1218,9 +1256,9 @@ fn draw_transform_editor(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
 fn draw_log_panel(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
     card(ui, |ui| {
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Activity Log").strong().size(13.5).color(Color32::WHITE));
+            ui.label(RichText::new("活动日志").strong().size(13.5).color(Color32::WHITE));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.small_button("Clear").clicked() {
+                if ui.small_button("清空").clicked() {
                     engine.logs.clear();
                 }
             });
@@ -1233,7 +1271,7 @@ fn draw_log_panel(ui: &mut egui::Ui, engine: &mut CalibrationEngine) {
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 if engine.logs.is_empty() {
-                    ui.label(RichText::new("No events yet.").size(12.0).color(TEXT_MUTED));
+                    ui.label(RichText::new("暂无事件。").size(12.0).color(TEXT_MUTED));
                 }
                 for entry in &engine.logs {
                     let col = match entry.level {

@@ -138,12 +138,12 @@ pub fn verify_abi_layout() -> Result<(), String> {
     // On Windows x64 (default pack 8): VREvent_t = 12 bytes header + 4 pad + 48 bytes union = 64 bytes.
     if event_size != 64 || data_offset != 16 {
         return Err(format!(
-            "VrEvent layout mismatch: size={event_size} (expected 64), data_offset={data_offset} (expected 16)"
+            "VrEvent 布局不匹配：size={event_size}（应为 64），data_offset={data_offset}（应为 16）"
         ));
     }
     // TrackedDevicePose_t = 48 + 12 + 12 + 4 + 1 + 1 + 2 pad = 80 bytes.
     if pose_size != 80 {
-        return Err(format!("TrackedDevicePose size mismatch: {pose_size} (expected 80)"));
+        return Err(format!("TrackedDevicePose 大小不匹配：{pose_size}（应为 80）"));
     }
     Ok(())
 }
@@ -347,9 +347,9 @@ impl OpenVrSession {
                     FreeLibrary(module);
                 }
                 return Err(if probe_err == VR_INIT_ERR_NO_SERVER_FOR_BACKGROUND {
-                    "SteamVR is not running (EVRInitError=121).".to_string()
+                    "SteamVR 未运行（EVRInitError=121）。".to_string()
                 } else {
-                    format!("VR_InitInternal2 returned EVRInitError={probe_err}")
+                    format!("VR_InitInternal2 返回 EVRInitError={probe_err}")
                 });
             }
             unsafe {
@@ -379,7 +379,7 @@ impl OpenVrSession {
             unsafe {
                 FreeLibrary(module);
             }
-            return Err(format!("VR_InitInternal2 returned EVRInitError={err}"));
+            return Err(format!("VR_InitInternal2 返回 EVRInitError={err}"));
         }
 
         // Only IVRSystem_022: the FnTable slots below (11, 19, 27, 29) are verified for this version only.
@@ -389,7 +389,7 @@ impl OpenVrSession {
             if p.is_null() || e != 0 {
                 vr_shutdown();
                 FreeLibrary(module);
-                return Err(format!("SteamVR does not provide IVRSystem_022 (err={e}). Update SteamVR."));
+                return Err(format!("SteamVR 未提供 IVRSystem_022（err={e}）。请更新 SteamVR。"));
             }
             p
         };
@@ -462,7 +462,7 @@ impl OpenVrSession {
         right_foot_path: &str,
     ) -> Result<String, String> {
         let Some(set_str) = self.set_settings_string else {
-            return Err("IVRSettings_003 unavailable; skipping role assignment.".to_string());
+            return Err("IVRSettings_003 不可用；跳过角色分配。".to_string());
         };
         let mut errs = Vec::new();
         for (path, role) in [
@@ -486,10 +486,10 @@ impl OpenVrSession {
         }
         if errs.is_empty() {
             Ok(format!(
-                "Assigned Waist={waist_path}, LeftFoot={left_foot_path}, RightFoot={right_foot_path}"
+                "已分配 腰部={waist_path}, 左脚={left_foot_path}, 右脚={right_foot_path}"
             ))
         } else {
-            Err(format!("Failed setting roles: {}", errs.join(", ")))
+            Err(format!("设置角色失败：{}", errs.join(", ")))
         }
     }
 
@@ -683,7 +683,7 @@ fn parse_overlay_table(p: *const usize) -> Result<OverlayApi, String> {
 fn read_slot<T: Copy>(table: *const usize, slot: usize) -> Result<T, String> {
     let addr = unsafe { *table.add(slot) };
     if addr == 0 {
-        return Err(format!("Null OpenVR FnTable entry at slot {slot}"));
+        return Err(format!("OpenVR FnTable 槽位 {slot} 为空"));
     }
     Ok(unsafe { std::mem::transmute_copy(&addr) })
 }
@@ -692,7 +692,7 @@ fn load_symbol<T: Copy>(module: HMODULE, name_nul: &[u8]) -> Result<T, String> {
     let ptr = unsafe { GetProcAddress(module, name_nul.as_ptr()) };
     let Some(f) = ptr else {
         let name = String::from_utf8_lossy(&name_nul[..name_nul.len().saturating_sub(1)]);
-        return Err(format!("Missing symbol {name} in openvr_api.dll"));
+        return Err(format!("openvr_api.dll 中缺少符号 {name}"));
     };
     Ok(unsafe { std::mem::transmute_copy(&f) })
 }
@@ -725,5 +725,5 @@ fn load_openvr_dll() -> Result<HMODULE, String> {
         }
     }
 
-    Err("Could not load openvr_api.dll (place it next to tracker_setup_lite.exe or in lib/)".to_string())
+    Err("无法加载 openvr_api.dll（请将其放在 tracker_setup_lite.exe 同级目录或 lib/ 中）".to_string())
 }

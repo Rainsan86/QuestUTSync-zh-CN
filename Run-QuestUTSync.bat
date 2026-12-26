@@ -1,5 +1,6 @@
 @echo off
-title QuestUTSync - Vive Ultimate Tracker Auto-Sync
+chcp 65001 >nul
+title QuestUTSync - Vive Ultimate Tracker 自动同步
 cd /d "%~dp0"
 if exist "tracker_setup_lite.exe" (
     "tracker_setup_lite.exe" %*

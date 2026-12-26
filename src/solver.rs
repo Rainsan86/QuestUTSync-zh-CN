@@ -157,7 +157,7 @@ fn normalize_angle(mut a: f32) -> f32 {
 }
 
 pub fn run_self_test() -> Result<(), String> {
-    println!("Running QuestUTSync self-test (measurement-free)...");
+    println!("正在运行 QuestUTSync 自检（无需测量）...");
 
     // 1. Test 4-DOF Leg-Lift Solver under a 135-degree rotated + shifted VIVE playspace
     let hmd_pos = Vec3::new(0.25, 1.60, -0.40);
@@ -189,9 +189,9 @@ pub fn run_self_test() -> Result<(), String> {
     let steamvr_waist = existing_cal.rotation * raw_waist + existing_cal.position;
 
     let cls = try_classify_standing_trackers(&[steamvr_right, steamvr_waist, steamvr_left])
-        .ok_or_else(|| "Failed to classify standing trackers".to_string())?;
+        .ok_or_else(|| "无法分类站立状态的追踪器".to_string())?;
     if cls.waist != 1 {
-        return Err(format!("Waist must be classified as index 1, got {}", cls.waist));
+        return Err(format!("腰部必须分类为索引 1，实际为 {}", cls.waist));
     }
 
     let delta = solve_delta_transform(
@@ -210,10 +210,10 @@ pub fn run_self_test() -> Result<(), String> {
     let left_err = solved_left.distance(true_left_foot);
     let right_err = solved_right.distance(true_right_foot);
     if left_err > 1e-4 || right_err > 1e-4 {
-        return Err(format!("Solver error too large: left={left_err}, right={right_err}"));
+        return Err(format!("解算误差过大：left={left_err}, right={right_err}"));
     }
     println!(
-        "  [PASS] 4-DOF Leg-Lift solver recovered exact pose (residual error = {:.4} mm)",
+        "  [通过] 4 自由度抬腿解算器已还原精确姿态（残差 = {:.4} mm）",
         left_err.max(right_err) * 1000.0
     );
 
@@ -233,31 +233,31 @@ pub fn run_self_test() -> Result<(), String> {
                 .distance(true_right_foot),
         );
     if tilted_err > 1e-4 {
-        return Err(format!("Tilted composition error too large: {tilted_err}"));
+        return Err(format!("倾斜合成误差过大：{tilted_err}"));
     }
     println!(
-        "  [PASS] 3D quaternion composition preserves existing tilt (residual error = {:.4} mm)",
+        "  [通过] 三维四元数合成保持既有倾斜（残差 = {:.4} mm）",
         tilted_err * 1000.0
     );
 
     // 2. Test 52-byte binary packet layout for ViveTrackerServer.exe cmd 0x1F
     let pkt = crate::pipe::build_submit_transform_packet(composed, 1234, 5678);
     if pkt.len() != 52 {
-        return Err(format!("Expected 52-byte packet, got {}", pkt.len()));
+        return Err(format!("期望 52 字节数据包，实际为 {} 字节", pkt.len()));
     }
     let magic = u32::from_le_bytes(pkt[0..4].try_into().unwrap());
     let cmd = u32::from_le_bytes(pkt[4..8].try_into().unwrap());
     let payload_len = u32::from_le_bytes(pkt[16..20].try_into().unwrap());
     if magic != 0x1111_1111 || cmd != 0x1F || payload_len != 32 {
-        return Err("Header fields mismatch ViveTrackerServer.exe specification".to_string());
+        return Err("头部字段与 ViveTrackerServer.exe 规范不匹配".to_string());
     }
-    println!("  [PASS] 52-byte Submit_Space_Calibration_Transform (0x1F) packet verified.");
+    println!("  [通过] 52 字节 Submit_Space_Calibration_Transform (0x1F) 数据包验证通过。");
 
     // 3. Verify OpenVR C ABI struct sizes/offsets on Windows x64
     crate::openvr::verify_abi_layout()?;
-    println!("  [PASS] OpenVR x64 ABI struct layout verified.");
+    println!("  [通过] OpenVR x64 ABI 结构体布局验证通过。");
 
-    println!("All self-tests passed!");
+    println!("所有自检均已通过！");
     Ok(())
 }
 
@@ -267,7 +267,7 @@ mod tests {
 
     #[test]
     fn selftest_passes() {
-        run_self_test().expect("self-test failed");
+        run_self_test().expect("自检失败");
     }
 
     #[test]

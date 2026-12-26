@@ -69,11 +69,11 @@ pub fn read_current_calibration(path: &Path) -> (CalibrationTransform, Option<St
     }
     let text = match std::fs::read_to_string(path) {
         Ok(t) => t,
-        Err(e) => return (CalibrationTransform::IDENTITY, Some(format!("Read warning: {e}"))),
+        Err(e) => return (CalibrationTransform::IDENTITY, Some(format!("读取警告：{e}"))),
     };
     let root: serde_json::Value = match serde_json::from_str(&text) {
         Ok(v) => v,
-        Err(e) => return (CalibrationTransform::IDENTITY, Some(format!("JSON parse warning: {e}"))),
+        Err(e) => return (CalibrationTransform::IDENTITY, Some(format!("JSON 解析警告：{e}"))),
     };
 
     if let Some(tf) = root.get("transform") {
@@ -174,13 +174,13 @@ pub fn try_send_calibration(pipe_name: &str, cal: CalibrationTransform) -> SendO
         match send_once(&wide_path, &start_pkt, &submit_pkt) {
             Ok(true) => {
                 return SendOutcome::Acked(
-                    "ViveTrackerServer ACKed 52-byte Submit_Space_Calibration_Transform (0x1F)."
+                    "ViveTrackerServer 已确认 52 字节的 Submit_Space_Calibration_Transform (0x1F)。"
                         .to_string(),
                 );
             }
             Ok(false) => {
                 return SendOutcome::Unconfirmed(
-                    "Sent 0x1F to ViveTrackerServer but got no acknowledgement; the calibration may not have been applied. Check VIVE Hub is running and this program runs as tracker_setup_lite.exe."
+                    "已向 ViveTrackerServer 发送 0x1F，但未收到确认；校准可能未生效。请检查 VIVE Hub 是否正在运行，以及本程序是否以 tracker_setup_lite.exe 运行。"
                         .to_string(),
                 );
             }
@@ -194,7 +194,7 @@ pub fn try_send_calibration(pipe_name: &str, cal: CalibrationTransform) -> SendO
     }
 
     SendOutcome::Failed(format!(
-        r"Failed to send to \\.\pipe\{pipe_name} ({last_err}) — make sure VIVE Hub / ViveTrackerServer.exe is running."
+        r"发送到 \\.\pipe\{pipe_name} 失败（{last_err}）— 请确认 VIVE Hub / ViveTrackerServer.exe 正在运行。"
     ))
 }
 
@@ -267,7 +267,7 @@ fn open_pipe(wide_path: &[u16], timeout_ms: u32) -> Result<OwnedHandle, String> 
         }
         let err = unsafe { GetLastError() };
         let Some(rem) = deadline.checked_duration_since(Instant::now()) else {
-            return Err(format!("Win32 error {err}"));
+            return Err(format!("Win32 错误 {err}"));
         };
         // ERROR_PIPE_BUSY = 231
         if err == 231 {
@@ -276,7 +276,7 @@ fn open_pipe(wide_path: &[u16], timeout_ms: u32) -> Result<OwnedHandle, String> 
                 WaitNamedPipeW(wide_path.as_ptr(), wait_ms.max(1));
             }
         } else {
-            return Err(format!("Win32 error {err}"));
+            return Err(format!("Win32 错误 {err}"));
         }
     }
 }
@@ -284,7 +284,7 @@ fn open_pipe(wide_path: &[u16], timeout_ms: u32) -> Result<OwnedHandle, String> 
 fn write_with_timeout(pipe: HANDLE, data: &[u8], timeout_ms: u32) -> Result<(), String> {
     let ev = OwnedHandle(unsafe { CreateEventW(std::ptr::null(), 1, 0, std::ptr::null()) });
     if ev.0.is_null() {
-        return Err("CreateEventW failed".to_string());
+        return Err("CreateEventW 失败".to_string());
     }
     let mut ov: OVERLAPPED = unsafe { std::mem::zeroed() };
     ov.hEvent = ev.0;
@@ -296,7 +296,7 @@ fn write_with_timeout(pipe: HANDLE, data: &[u8], timeout_ms: u32) -> Result<(), 
     }
     let err = unsafe { GetLastError() };
     if err != ERROR_IO_PENDING {
-        return Err(format!("WriteFile error {err}"));
+        return Err(format!("WriteFile 错误 {err}"));
     }
 
     let wait = unsafe { WaitForSingleObject(ev.0, timeout_ms) };
@@ -305,11 +305,11 @@ fn write_with_timeout(pipe: HANDLE, data: &[u8], timeout_ms: u32) -> Result<(), 
             CancelIoEx(pipe, &ov);
             let _ = GetOverlappedResult(pipe, &ov, &mut written, 1);
         }
-        return Err("Pipe write timed out".to_string());
+        return Err("管道写入超时".to_string());
     }
     let res = unsafe { GetOverlappedResult(pipe, &ov, &mut written, 0) };
     if res == 0 {
-        return Err(format!("GetOverlappedResult(write) error {}", unsafe { GetLastError() }));
+        return Err(format!("GetOverlappedResult(write) 错误 {}", unsafe { GetLastError() }));
     }
     Ok(())
 }
@@ -508,7 +508,7 @@ pub fn is_pipe_available(pipe_name: &str) -> bool {
 /// standalone path ("Skip connecting to ViveHub") and serves `\\.\pipe\TrackerNamedPipe`.
 pub fn launch_vive_tracker_server_silent() -> Result<PathBuf, String> {
     let exe = find_vive_tracker_server_exe().ok_or_else(|| {
-        "ViveTrackerServer.exe not found under Program Files\\VIVE Hub\\VIVE Ultimate Tracker\\ViveUTServer\\."
+        "未在 Program Files\\VIVE Hub\\VIVE Ultimate Tracker\\ViveUTServer\\ 下找到 ViveTrackerServer.exe。"
             .to_string()
     })?;
     let mut cmd = Command::new(&exe);
@@ -520,7 +520,7 @@ pub fn launch_vive_tracker_server_silent() -> Result<PathBuf, String> {
         .stderr(Stdio::null())
         .creation_flags(CREATE_NO_WINDOW);
     cmd.spawn()
-        .map_err(|e| format!("Failed to launch {}: {e}", exe.display()))?;
+        .map_err(|e| format!("启动 {} 失败：{e}", exe.display()))?;
     Ok(exe)
 }
 
@@ -584,14 +584,14 @@ fn read_chunk_with_timeout(pipe: HANDLE, buf: &mut [u8], timeout_ms: u32) -> Rea
 
 pub fn parse_setup_status_payload(payload: &[u8]) -> Result<SetupStatus, String> {
     if payload.len() < 8 {
-        return Err(format!("GetSetupStatus payload too short ({} bytes)", payload.len()));
+        return Err(format!("GetSetupStatus 数据过短（{} 字节）", payload.len()));
     }
     let map_raw = i32::from_le_bytes(payload[0..4].try_into().unwrap());
     let cali_raw = i32::from_le_bytes(payload[4..8].try_into().unwrap());
     if payload.len() >= 12 {
         let ret = u32::from_le_bytes(payload[8..12].try_into().unwrap());
         if ret != 0 {
-            return Err(format!("GetSetupStatus returned {} ({ret})", server_result_name(ret)));
+            return Err(format!("GetSetupStatus 返回 {}（{ret}）", server_result_name(ret)));
         }
     }
     Ok(SetupStatus {
@@ -602,23 +602,23 @@ pub fn parse_setup_status_payload(payload: &[u8]) -> Result<SetupStatus, String>
 
 pub fn parse_tracker_count_payload(payload: &[u8]) -> Result<u32, String> {
     if payload.len() < 8 {
-        return Err(format!("GetTrackerCount payload too short ({} bytes)", payload.len()));
+        return Err(format!("GetTrackerCount 数据过短（{} 字节）", payload.len()));
     }
     let count = u32::from_le_bytes(payload[0..4].try_into().unwrap());
     let ret = u32::from_le_bytes(payload[4..8].try_into().unwrap());
     if ret != 0 {
-        return Err(format!("GetTrackerCount returned {} ({ret})", server_result_name(ret)));
+        return Err(format!("GetTrackerCount 返回 {}（{ret}）", server_result_name(ret)));
     }
     Ok(count)
 }
 
 pub fn parse_host_handle_payload(payload: &[u8]) -> Result<HostTracker, String> {
     if payload.len() < 44 {
-        return Err(format!("GetHostHandle payload too short ({} bytes)", payload.len()));
+        return Err(format!("GetHostHandle 数据过短（{} 字节）", payload.len()));
     }
     let ret = u32::from_le_bytes(payload[40..44].try_into().unwrap());
     if ret != 0 {
-        return Err(format!("GetHostHandle returned {} ({ret})", server_result_name(ret)));
+        return Err(format!("GetHostHandle 返回 {}（{ret}）", server_result_name(ret)));
     }
     let nul = payload[0..32].iter().position(|&b| b == 0).unwrap_or(32);
     let serial = String::from_utf8_lossy(&payload[0..nul]).trim().to_string();
@@ -628,13 +628,13 @@ pub fn parse_host_handle_payload(payload: &[u8]) -> Result<HostTracker, String> 
 
 pub fn parse_ret_only_payload(name: &str, payload: &[u8]) -> Result<(), String> {
     if payload.len() < 4 {
-        return Err(format!("{name} payload too short ({} bytes)", payload.len()));
+        return Err(format!("{name} 数据过短（{} 字节）", payload.len()));
     }
     let ret = u32::from_le_bytes(payload[0..4].try_into().unwrap());
     if ret == 0 {
         Ok(())
     } else {
-        Err(format!("{name} failed: {} ({ret})", server_result_name(ret)))
+        Err(format!("{name} 失败：{}（{ret}）", server_result_name(ret)))
     }
 }
 
@@ -658,19 +658,19 @@ pub fn parse_status_indicator_payload(payload: &[u8]) -> Option<StatusIndicator>
 pub fn parse_device_indicator_return(payload: &[u8]) -> Result<StatusIndicator, String> {
     if payload.len() < 24 {
         return Err(format!(
-            "GetDeviceIndicator payload too short ({} bytes)",
+            "GetDeviceIndicator 数据过短（{} 字节）",
             payload.len()
         ));
     }
     let ret = u32::from_le_bytes(payload[20..24].try_into().unwrap());
     if ret != 0 {
         return Err(format!(
-            "GetDeviceIndicator returned {} ({ret})",
+            "GetDeviceIndicator 返回 {}（{ret}）",
             server_result_name(ret)
         ));
     }
     parse_status_indicator_payload(&payload[0..20])
-        .ok_or_else(|| "Invalid StatusIndicator bytes".to_string())
+        .ok_or_else(|| "无效的 StatusIndicator 字节".to_string())
 }
 
 pub fn build_device_indicator_query(handle: u64, event: IndicatorEvent) -> [u8; 12] {
@@ -829,7 +829,7 @@ impl PipeClient {
         on_ntfy: &mut impl FnMut(u32, &[u8]),
     ) -> Result<Vec<u8>, String> {
         if self.disconnected {
-            return Err("Pipe disconnected".to_string());
+            return Err("管道已断开".to_string());
         }
         let pid = std::process::id();
         let tid = unsafe { GetCurrentThreadId() };
@@ -863,23 +863,23 @@ impl PipeClient {
                 on_ntfy(rx_cmd, &rx_payload);
             }
             if self.disconnected {
-                return Err("Pipe stream desynced".to_string());
+                return Err("管道数据流不同步".to_string());
             }
             let Some(rem) = deadline.checked_duration_since(Instant::now()) else {
-                return Err(format!("Timed out waiting for response to cmd 0x{cmd:02X}"));
+                return Err(format!("等待命令 0x{cmd:02X} 的响应超时"));
             };
             let rem_ms = rem.as_millis().min(u32::MAX as u128) as u32;
             if rem_ms == 0 {
-                return Err(format!("Timed out waiting for response to cmd 0x{cmd:02X}"));
+                return Err(format!("等待命令 0x{cmd:02X} 的响应超时"));
             }
             match read_chunk_with_timeout(self.handle.0, &mut tmp, rem_ms) {
                 ReadChunk::Data(n) => self.rx_buf.extend_from_slice(&tmp[..n]),
                 ReadChunk::Timeout => {
-                    return Err(format!("Timed out waiting for response to cmd 0x{cmd:02X}"));
+                    return Err(format!("等待命令 0x{cmd:02X} 的响应超时"));
                 }
                 ReadChunk::Disconnected(err) => {
                     self.disconnected = true;
-                    return Err(format!("Pipe closed (Win32 {err})"));
+                    return Err(format!("管道已关闭（Win32 {err}）"));
                 }
             }
         }

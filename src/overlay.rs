@@ -35,7 +35,7 @@ impl DashboardOverlay {
     pub fn try_create(api: OverlayApi, gl: Arc<glow::Context>) -> Result<Self, String> {
         let (main_handle, thumb_handle) = api
             .create_dashboard_overlay(OVERLAY_KEY, OVERLAY_NAME)
-            .map_err(|e| format!("CreateDashboardOverlay failed (EVROverlayError={e})"))?;
+            .map_err(|e| format!("CreateDashboardOverlay 失败（EVROverlayError={e}）"))?;
 
         api.set_width_in_meters(main_handle, 2.2);
         api.set_input_method(main_handle, VR_OVERLAY_INPUT_MOUSE);
@@ -58,7 +58,7 @@ impl DashboardOverlay {
 
         let (fbo, color_tex) = unsafe { create_offscreen_target(&gl, OVERLAY_W, OVERLAY_H)? };
         let painter = egui_glow::Painter::new(gl.clone(), "", None, false)
-            .map_err(|e| format!("egui_glow::Painter init failed: {e}"))?;
+            .map_err(|e| format!("egui_glow::Painter 初始化失败：{e}"))?;
 
         let ctx = egui::Context::default();
         crate::ui::apply_style(&ctx);
@@ -204,7 +204,7 @@ unsafe fn create_offscreen_target(
     w: u32,
     h: u32,
 ) -> Result<(glow::Framebuffer, glow::Texture), String> {
-    let tex = gl.create_texture().map_err(|e| format!("create_texture: {e}"))?;
+    let tex = gl.create_texture().map_err(|e| format!("create_texture：{e}"))?;
     gl.bind_texture(glow::TEXTURE_2D, Some(tex));
     gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MIN_FILTER, glow::LINEAR as i32);
     gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MAG_FILTER, glow::LINEAR as i32);
@@ -225,7 +225,7 @@ unsafe fn create_offscreen_target(
 
     let fbo = gl
         .create_framebuffer()
-        .map_err(|e| format!("create_framebuffer: {e}"))?;
+        .map_err(|e| format!("create_framebuffer：{e}"))?;
     gl.bind_framebuffer(glow::FRAMEBUFFER, Some(fbo));
     gl.framebuffer_texture_2d(
         glow::FRAMEBUFFER,
@@ -240,7 +240,7 @@ unsafe fn create_offscreen_target(
     if status != glow::FRAMEBUFFER_COMPLETE {
         gl.delete_framebuffer(fbo);
         gl.delete_texture(tex);
-        return Err(format!("Incomplete overlay FBO (status=0x{status:x})"));
+        return Err(format!("叠加层 FBO 不完整（status=0x{status:x}）"));
     }
 
     Ok((fbo, tex))

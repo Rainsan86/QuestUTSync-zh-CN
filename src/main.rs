@@ -59,20 +59,20 @@ fn parse_args(args: &[String]) -> Result<CliOptions, String> {
             "--dry-run" => opts.dry_run = true,
             "--feet-back-cm" => {
                 let Some(val_str) = args.get(i + 1) else {
-                    return Err("Missing value for --feet-back-cm".to_string());
+                    return Err("缺少 --feet-back-cm 的参数值".to_string());
                 };
                 let cm: f32 = val_str
                     .parse()
-                    .map_err(|_| format!("Invalid number for --feet-back-cm: {val_str}"))?;
+                    .map_err(|_| format!("--feet-back-cm 的数值无效：{val_str}"))?;
                 if !cm.is_finite() || cm.abs() > 30.0 {
-                    return Err("--feet-back-cm must be between -30 and 30".to_string());
+                    return Err("--feet-back-cm 必须在 -30 到 30 之间".to_string());
                 }
                 opts.feet_back_cm = cm;
                 i += 1;
             }
             other => {
                 // Never ignore unknown args: a typo like "--dryrun" would otherwise write to VIVE Hub for real.
-                return Err(format!("Unknown or invalid argument: {other}"));
+                return Err(format!("未知或无效的参数：{other}"));
             }
         }
         i += 1;
@@ -83,22 +83,22 @@ fn parse_args(args: &[String]) -> Result<CliOptions, String> {
 
 fn print_help() {
     println!("============================================================");
-    println!(" QuestUTSync - Automatic Vive Ultimate Tracker Calibration");
+    println!(" QuestUTSync - Vive Ultimate Tracker 自动校准");
     println!("============================================================");
-    println!("Usage: tracker_setup_lite.exe [options]\n");
-    println!("Options:");
-    println!("  --scan              Run a hands-free room scan (no HTC app/headset) and exit");
-    println!("  --pair              Put the next free dongle slot into pairing mode and exit");
-    println!("  --no-autolaunch     Do not auto-launch ViveTrackerServer.exe silently");
-    println!("  --headless          Run in console mode without GUI/overlay");
-    println!("  --once              Calibrate once (headless) and exit immediately");
-    println!("  --dry-run           Compute alignment without sending to VIVE Hub pipe");
-    println!("  --feet-back-cm <n>  Place feet n cm behind the headset (default 0, range -30..30)");
-    println!("  --selftest          Run built-in verification math & ABI test suite");
-    println!("  --help, -h          Show this help screen\n");
-    println!("In-VR Calibration Procedure:");
-    println!("  1. Stand upright and look straight ahead for 1s (Single beep = Armed).");
-    println!("  2. Lift your LEFT foot up 10+ cm (Double beep = Synced!).");
+    println!("用法: tracker_setup_lite.exe [选项]\n");
+    println!("选项:");
+    println!("  --scan              执行免手动房间扫描（无需 HTC 应用/头显）后退出");
+    println!("  --pair              将下一个空闲接收器槽位置于配对模式后退出");
+    println!("  --no-autolaunch     启动时不自动静默启动 ViveTrackerServer.exe");
+    println!("  --headless          以控制台模式运行，不显示 GUI/叠加层");
+    println!("  --once              校准一次（无头模式）后立即退出");
+    println!("  --dry-run           仅计算对齐变换，不发送到 VIVE Hub 管道");
+    println!("  --feet-back-cm <n>  将双脚置于头显后方 n cm（默认 0，范围 -30..30）");
+    println!("  --selftest          运行内置数学与 ABI 验证测试套件");
+    println!("  --help, -h          显示本帮助\n");
+    println!("VR 内校准步骤:");
+    println!("  1. 站直并目视前方保持 1 秒（单声提示音 = 已就绪）。");
+    println!("  2. 抬起左脚 10+ cm（双声提示音 = 同步完成！）。");
 }
 
 fn try_relaunch_with_allowed_pipe_name(raw_args: &[String]) -> Option<ExitCode> {
@@ -117,8 +117,8 @@ fn try_relaunch_with_allowed_pipe_name(raw_args: &[String]) -> Option<ExitCode> 
     let staged_exe = match stage_alias_executable(&exe) {
         Ok(p) => p,
         Err(err) => {
-            eprintln!("[Launcher Warning] Could not stage a copy named tracker_setup_lite.exe: {err}");
-            eprintln!("[Launcher Warning] Running unchanged. VIVE Hub only accepts that name, so the sync may be ignored.");
+            eprintln!("[启动警告] 无法创建名为 tracker_setup_lite.exe 的副本：{err}");
+            eprintln!("[启动警告] 将以原名继续运行。VIVE Hub 只接受该名称，因此同步可能被忽略。");
             return None;
         }
     };
@@ -130,7 +130,7 @@ fn try_relaunch_with_allowed_pipe_name(raw_args: &[String]) -> Option<ExitCode> 
     {
         Ok(s) => s,
         Err(err) => {
-            eprintln!("[Launcher Warning] Could not start '{}': {err}", staged_exe.display());
+            eprintln!("[启动警告] 无法启动 '{}'：{err}", staged_exe.display());
             return None;
         }
     };
@@ -191,7 +191,7 @@ fn stage_alias_executable(exe: &std::path::Path) -> Result<PathBuf, std::io::Err
 
 fn run_cli_pair(opts: &CliOptions) -> ExitCode {
     println!("============================================================");
-    println!(" QuestUTSync - Dongle Tracker Pairing (No HTC App Required)");
+    println!(" QuestUTSync - 接收器追踪器配对（无需 HTC 应用）");
     println!("============================================================");
     let scanner = RoomScanner::new(!opts.no_autolaunch, opts.dry_run, true);
     let start_wait = Instant::now();
@@ -203,11 +203,11 @@ fn run_cli_pair(opts: &CliOptions) -> ExitCode {
         match snap.server_state {
             ServerState::Running => break,
             ServerState::NotInstalled => {
-                eprintln!("[Error] ViveTrackerServer.exe not found.");
+                eprintln!("[错误] 未找到 ViveTrackerServer.exe。");
                 return ExitCode::from(1);
             }
             ServerState::Offline if start_wait.elapsed() >= Duration::from_secs(14) => {
-                eprintln!("[Error] ViveTrackerServer.exe did not start within 14s.");
+                eprintln!("[错误] ViveTrackerServer.exe 在 14 秒内未启动。");
                 return ExitCode::from(1);
             }
             _ => std::thread::sleep(Duration::from_millis(150)),
@@ -234,13 +234,13 @@ fn run_cli_pair(opts: &CliOptions) -> ExitCode {
         }
         std::thread::sleep(Duration::from_millis(100));
     }
-    eprintln!("[Error] Timed out waiting for pairing response.");
+    eprintln!("[错误] 等待配对响应超时。");
     ExitCode::from(1)
 }
 
 fn run_cli_scan(opts: &CliOptions) -> ExitCode {
     println!("============================================================");
-    println!(" QuestUTSync - Hands-Free Room Scan (No HTC App Required)");
+    println!(" QuestUTSync - 免手动房间扫描（无需 HTC 应用）");
     println!("============================================================");
     let scanner = RoomScanner::new(!opts.no_autolaunch, opts.dry_run, true);
 
@@ -254,11 +254,11 @@ fn run_cli_scan(opts: &CliOptions) -> ExitCode {
         match snap.server_state {
             ServerState::Running => break,
             ServerState::NotInstalled => {
-                eprintln!("[Error] ViveTrackerServer.exe not found.");
+                eprintln!("[错误] 未找到 ViveTrackerServer.exe。");
                 return ExitCode::from(1);
             }
             ServerState::Offline if start_wait.elapsed() >= Duration::from_secs(14) => {
-                eprintln!("[Error] ViveTrackerServer.exe did not start within 14s.");
+                eprintln!("[错误] ViveTrackerServer.exe 在 14 秒内未启动。");
                 return ExitCode::from(1);
             }
             _ => std::thread::sleep(Duration::from_millis(150)),
@@ -285,12 +285,12 @@ fn run_cli_scan(opts: &CliOptions) -> ExitCode {
                     last_pct = Some(overall_pct);
                     let mut flags = String::new();
                     if overspeed {
-                        flags.push_str(" [TOO FAST]");
+                        flags.push_str(" [过快]");
                     }
                     if low_light {
-                        flags.push_str(" [LOW LIGHT]");
+                        flags.push_str(" [光线不足]");
                     }
-                    println!("[Scanning] Coverage: {overall_pct}% ({elapsed_s:.1}s){flags}");
+                    println!("[扫描中] 覆盖率：{overall_pct}% ({elapsed_s:.1}s){flags}");
                 }
             }
             ScanPhase::Completed { .. } => return ExitCode::SUCCESS,
@@ -303,10 +303,10 @@ fn run_cli_scan(opts: &CliOptions) -> ExitCode {
 
 fn run_headless(opts: &CliOptions) -> ExitCode {
     println!("============================================================");
-    println!(" QuestUTSync - Automatic Vive Ultimate Tracker Calibration");
+    println!(" QuestUTSync - Vive Ultimate Tracker 自动校准");
     println!("============================================================");
     if opts.feet_back_cm != 0.0 {
-        println!("[Config] Feet placed {:.1} cm behind the headset.", opts.feet_back_cm);
+        println!("[配置] 双脚置于头显后方 {:.1} cm。", opts.feet_back_cm);
     }
 
     let mut engine = CalibrationEngine::new(
@@ -317,13 +317,13 @@ fn run_headless(opts: &CliOptions) -> ExitCode {
         !opts.no_autolaunch,
     );
     if !engine.try_connect_vr(false) {
-        eprintln!("Make sure SteamVR is running, then launch QuestUTSync again.");
+        eprintln!("请确保 SteamVR 正在运行，然后重新启动 QuestUTSync。");
         return ExitCode::from(1);
     }
 
-    println!("\n[Ready] How to sync at any time in VR:");
-    println!("  1. Stand comfortably & look straight ahead for 1 second (1st beep = Armed).");
-    println!("  2. Lift your LEFT leg up ~10+ cm while keeping your right foot planted (double beep = Synced!).\n");
+    println!("\n[就绪] 随时在 VR 中同步的方法：");
+    println!("  1. 自然站立并目视前方 1 秒（第一声提示音 = 已就绪）。");
+    println!("  2. 抬起左腿约 10+ cm，右脚保持踩地（双声提示音 = 同步完成！）。\n");
 
     loop {
         let synced = engine.tick(false);
@@ -387,13 +387,13 @@ impl QuestUTSyncApp {
             Ok(ov) => {
                 self.engine.log(
                     LogLevel::Success,
-                    "[Overlay] Registered SteamVR Dashboard tab (QuestUTSync).",
+                    "[叠加层] 已注册 SteamVR 仪表盘标签页（QuestUTSync）。",
                 );
                 self.overlay = Some(ov);
             }
             Err(e) => {
                 self.engine
-                    .log(LogLevel::Warn, format!("[Overlay] Disabled: {e}"));
+                    .log(LogLevel::Warn, format!("[叠加层] 已禁用：{e}"));
             }
         }
     }
@@ -405,7 +405,7 @@ impl eframe::App for QuestUTSyncApp {
         if self.engine.vr.as_ref().is_some_and(|v| v.poll_quit_requested()) {
             self.overlay = None;
             self.overlay_attempted = false;
-            self.engine.disconnect_vr("SteamVR shutting down; disconnected.");
+            self.engine.disconnect_vr("SteamVR 正在关闭，已断开连接。");
         }
 
         self.engine.tick(true);
@@ -503,7 +503,7 @@ fn main() -> ExitCode {
 
     let native_options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("QuestUTSync — Vive Ultimate Tracker Calibrator")
+            .with_title("QuestUTSync — Vive Ultimate Tracker 校准器")
             .with_inner_size([860.0, 680.0])
             .with_min_inner_size([680.0, 520.0]),
         ..Default::default()
@@ -516,7 +516,7 @@ fn main() -> ExitCode {
     ) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("[GUI Error] {e}");
+            eprintln!("[GUI 错误] {e}");
             ExitCode::from(1)
         }
     }

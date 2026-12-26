@@ -286,7 +286,7 @@ fn ensure_server_and_connect(
         push_log(
             shared,
             LogLevel::Warn,
-            "[VIVE Server] ViveTrackerServer.exe not found (install VIVE Hub runtime first).",
+            "[VIVE 服务] 未找到 ViveTrackerServer.exe（请先安装 VIVE Hub 运行时）。",
         );
         return None;
     }
@@ -298,7 +298,7 @@ fn ensure_server_and_connect(
                 shared,
                 LogLevel::Accent,
                 format!(
-                    "[VIVE Server] Launched {} silently (standalone, no VIVE Hub UI).",
+                    "[VIVE 服务] 已静默启动 {}（独立模式，无 VIVE Hub 界面）。",
                     exe.file_name().unwrap_or_default().to_string_lossy()
                 ),
             );
@@ -321,7 +321,7 @@ fn ensure_server_and_connect(
                 push_log(
                     shared,
                     LogLevel::Success,
-                    "[VIVE Server] Standalone tracker backend ready on TrackerNamedPipe.",
+                    "[VIVE 服务] 独立追踪器后端已在 TrackerNamedPipe 上就绪。",
                 );
                 return Some(client);
             }
@@ -333,7 +333,7 @@ fn ensure_server_and_connect(
     push_log(
         shared,
         LogLevel::Warn,
-        "[VIVE Server] Launched ViveTrackerServer.exe but TrackerNamedPipe did not open within 12s.",
+        "[VIVE 服务] 已启动 ViveTrackerServer.exe，但 TrackerNamedPipe 在 12 秒内未打开。",
     );
     None
 }
@@ -370,11 +370,11 @@ fn handle_ntfy(
                 let serial = String::from_utf8_lossy(&payload[0..nul]).trim().to_string();
                 let notify_type = u32::from_le_bytes(payload[44..48].try_into().unwrap());
                 let count = u32::from_le_bytes(payload[48..52].try_into().unwrap());
-                let verb = if notify_type == 1 { "connected" } else { "disconnected" };
+                let verb = if notify_type == 1 { "已连接" } else { "已断开" };
                 let msg = if serial.is_empty() {
-                    format!("Tracker {verb} ({count} paired).")
+                    format!("追踪器{verb}（已配对 {count} 个）。")
                 } else {
-                    format!("Tracker {serial} {verb} ({count} total).")
+                    format!("追踪器 {serial} {verb}（共 {count} 个）。")
                 };
                 push_log(shared, LogLevel::Accent, format!("[Pair] {msg}"));
                 update_snapshot(shared, |s| {
@@ -463,7 +463,7 @@ fn worker_loop(
                         push_log(
                             &shared,
                             LogLevel::Info,
-                            "[Pair] Dry-run mode active; skipping PAIR_TRACKER_WITH_DONGLE.",
+                            "[Pair] 当前为模拟运行模式；跳过 PAIR_TRACKER_WITH_DONGLE。",
                         );
                         continue;
                     }
@@ -471,7 +471,7 @@ fn worker_loop(
                         client = ensure_server_and_connect(&shared, true, dry_run);
                     }
                     let Some(cl) = client.as_mut() else {
-                        let msg = "ViveTrackerServer.exe is not running; cannot pair tracker.".to_string();
+                        let msg = "ViveTrackerServer.exe 未运行，无法配对追踪器。".to_string();
                         push_log(&shared, LogLevel::Error, format!("[Pair] {msg}"));
                         update_snapshot(&shared, |s| s.pair_status = Some(msg));
                         continue;
@@ -493,7 +493,7 @@ fn worker_loop(
                     update_snapshot(&shared, |s| {
                         s.pairing_busy = true;
                         s.pair_status = Some(format!(
-                            "Entering pairing mode on Dongle Slot #{}...",
+                            "正在进入接收器槽位 #{} 的配对模式...",
                             slot + 1
                         ));
                     });
@@ -503,7 +503,7 @@ fn worker_loop(
                     }) {
                         Ok(()) => {
                             let msg = format!(
-                                "Dongle Slot #{} pairing active — hold tracker power button until LED blinks blue.",
+                                "接收器槽位 #{} 配对已激活 — 请长按追踪器电源键，直到 LED 闪烁蓝光。",
                                 slot + 1
                             );
                             push_log(&shared, LogLevel::Accent, format!("[Pair] {msg}"));
@@ -516,7 +516,7 @@ fn worker_loop(
                         }
                         Err(e) => {
                             let msg = format!(
-                                "Pairing failed on Slot #{} ({e}). Make sure the VIVE Wireless Dongle is plugged in.",
+                                "槽位 #{} 配对失败（{e}）。请确认 VIVE 无线接收器已插入。",
                                 slot + 1
                             );
                             push_log(&shared, LogLevel::Error, format!("[Pair] {msg}"));
@@ -533,7 +533,7 @@ fn worker_loop(
                         push_log(
                             &shared,
                             LogLevel::Info,
-                            "[Pair] Dry-run mode active; skipping UNPAIR_TRACKER_WITH_DONGLE.",
+                            "[Pair] 当前为模拟运行模式；跳过 UNPAIR_TRACKER_WITH_DONGLE。",
                         );
                         continue;
                     }
@@ -541,7 +541,7 @@ fn worker_loop(
                         client = ensure_server_and_connect(&shared, true, dry_run);
                     }
                     let Some(cl) = client.as_mut() else {
-                        let msg = "ViveTrackerServer.exe is not running; cannot unpair.".to_string();
+                        let msg = "ViveTrackerServer.exe 未运行，无法取消配对。".to_string();
                         push_log(&shared, LogLevel::Error, format!("[Pair] {msg}"));
                         update_snapshot(&shared, |s| s.pair_status = Some(msg));
                         continue;
@@ -551,14 +551,14 @@ fn worker_loop(
                         handle_ntfy(c, p, &shared, &mut none_active)
                     }) {
                         Ok(()) => {
-                            let msg = format!("Unpaired Dongle Slot #{}.", slot + 1);
+                            let msg = format!("已取消接收器槽位 #{} 的配对。", slot + 1);
                             push_log(&shared, LogLevel::Warn, format!("[Pair] {msg}"));
                             play_tones(audio_beeps, &[(440, 100)]);
                             update_snapshot(&shared, |s| s.pair_status = Some(msg));
                             last_idle_poll = Instant::now() - Duration::from_secs(10);
                         }
                         Err(e) => {
-                            let msg = format!("Unpair Slot #{} failed ({e}).", slot + 1);
+                            let msg = format!("取消槽位 #{} 配对失败（{e}）。", slot + 1);
                             push_log(&shared, LogLevel::Error, format!("[Pair] {msg}"));
                             update_snapshot(&shared, |s| s.pair_status = Some(msg));
                         }
@@ -572,7 +572,7 @@ fn worker_loop(
                         push_log(
                             &shared,
                             LogLevel::Info,
-                            "[Room Scan] Dry-run mode active; skipping Start_Map_Creation.",
+                            "[房间扫描] 当前为模拟运行模式；跳过 Start_Map_Creation。",
                         );
                         continue;
                     }
@@ -582,7 +582,7 @@ fn worker_loop(
                     }
                     let Some(cl) = client.as_mut() else {
                         let msg =
-                            "ViveTrackerServer.exe is not running; cannot start room scan."
+                            "ViveTrackerServer.exe 未运行，无法启动房间扫描。"
                                 .to_string();
                         push_log(&shared, LogLevel::Error, format!("[Room Scan] {msg}"));
                         update_snapshot(&shared, |s| s.phase = ScanPhase::Error { message: msg });
@@ -596,7 +596,7 @@ fn worker_loop(
                         Ok(h) => h,
                         Err(e) => {
                             let msg = format!(
-                                "No host tracker ready ({e}). Turn on at least 1 VIVE Ultimate Tracker first."
+                                "没有可用的主追踪器（{e}）。请先开启至少 1 个 VIVE Ultimate 追踪器。"
                             );
                             push_log(&shared, LogLevel::Warn, format!("[Room Scan] {msg}"));
                             play_tones(audio_beeps, &[(360, 220)]);
@@ -610,7 +610,7 @@ fn worker_loop(
                     if let Err(e) = cl.start_map_creation(&mut |c, p| {
                         handle_ntfy(c, p, &shared, &mut dummy_active)
                     }) {
-                        let msg = format!("Start_Map_Creation failed: {e}");
+                        let msg = format!("Start_Map_Creation 失败：{e}");
                         push_log(&shared, LogLevel::Error, format!("[Room Scan] {msg}"));
                         play_tones(audio_beeps, &[(360, 240)]);
                         update_snapshot(&shared, |s| s.phase = ScanPhase::Error { message: msg });
@@ -626,7 +626,7 @@ fn worker_loop(
                     });
 
                     let serial_label = if host.serial.is_empty() {
-                        format!("Handle 0x{:X}", host.handle)
+                        format!("句柄 0x{:X}", host.handle)
                     } else {
                         host.serial.clone()
                     };
@@ -634,7 +634,7 @@ fn worker_loop(
                         &shared,
                         LogLevel::Accent,
                         format!(
-                            "[Room Scan] Started on tracker {serial_label}. Slowly pan/turn 360° around your room (no headset needed)..."
+                            "[房间扫描] 已在追踪器 {serial_label} 上启动。请缓慢环视房间 360°（无需头显）..."
                         ),
                     );
                     play_tones(audio_beeps, &[(520, 90), (780, 120)]);
@@ -682,7 +682,7 @@ fn worker_loop(
                         if let Some(cl) = client.as_mut() {
                             let _ = cl.cancel_map_creation(&mut |_, _| {});
                         }
-                        push_log(&shared, LogLevel::Warn, "[Room Scan] Scan cancelled.");
+                        push_log(&shared, LogLevel::Warn, "[房间扫描] 扫描已取消。");
                         play_tones(audio_beeps, &[(380, 150)]);
                         update_snapshot(&shared, |s| s.phase = ScanPhase::Idle);
                     }
@@ -728,7 +728,7 @@ fn worker_loop(
                             Ok(ind) => apply_indicator(&mut scan, ind),
                             Err(_) if cl.is_disconnected() => {
                                 scan_failed =
-                                    Some("Lost connection to ViveTrackerServer during scan.".into());
+                                    Some("扫描期间与 ViveTrackerServer 失去连接。".into());
                                 break;
                             }
                             Err(_) => {}
@@ -753,7 +753,7 @@ fn worker_loop(
                     should_finish = true;
                 }
             } else {
-                scan_failed = Some("Pipe disconnected during scan.".into());
+                scan_failed = Some("扫描期间管道已断开。".into());
             }
 
             if let Some(err) = scan_failed {
@@ -765,7 +765,7 @@ fn worker_loop(
                     &shared,
                     LogLevel::Success,
                     format!(
-                        "[Room Scan] Target coverage reached ({}% >= {}%). Auto-finishing & syncing map...",
+                        "[房间扫描] 已达到目标覆盖率（{}% >= {}%）。正在自动完成并同步地图...",
                         scan.overall_pct, target_quality
                     ),
                 );
@@ -811,7 +811,7 @@ fn worker_loop(
                         });
                         if st.map_state == MapState::Ready {
                             done_msg = Some(format!(
-                                "Room map saved & synced in {:.1}s! Stand still + lift LEFT foot to calibrate.",
+                                "房间地图已在 {:.1} 秒内保存并同步！请站直并抬起左脚进行校准。",
                                 elapsed
                             ));
                         }
@@ -825,7 +825,7 @@ fn worker_loop(
                 update_snapshot(&shared, |s| s.phase = ScanPhase::Completed { message: msg });
             } else if elapsed >= 35.0 {
                 let msg =
-                    "Map save requested; trackers may still be syncing in the background."
+                    "已请求保存地图；追踪器可能仍在后台同步。"
                         .to_string();
                 push_log(&shared, LogLevel::Warn, format!("[Room Scan] {msg}"));
                 play_tones(audio_beeps, &[(660, 100), (880, 120)]);
@@ -834,7 +834,7 @@ fn worker_loop(
                 update_snapshot(&shared, |s| {
                     s.phase = ScanPhase::Finalizing {
                         elapsed_s: elapsed,
-                        note: "Downloading, refining & syncing map to all trackers...".to_string(),
+                        note: "正在下载、优化地图并同步到所有追踪器...".to_string(),
                     };
                 });
                 finalizing = Some(fin);
@@ -915,7 +915,7 @@ fn begin_finalize(
     let Some(cl) = client.as_mut() else {
         update_snapshot(shared, |s| {
             s.phase = ScanPhase::Error {
-                message: "Pipe disconnected before map could be saved.".to_string(),
+                message: "保存地图前管道已断开。".to_string(),
             }
         });
         return;
@@ -929,7 +929,7 @@ fn begin_finalize(
             push_log(
                 shared,
                 LogLevel::Accent,
-                format!("[Room Scan] End_Map_Creation sent (coverage {pct}%). Waiting for map refinement & sync..."),
+                format!("[房间扫描] 已发送 End_Map_Creation（覆盖率 {pct}%）。正在等待地图优化与同步..."),
             );
             play_tones(audio_beeps, &[(780, 90), (1040, 110)]);
             let now = Instant::now();
@@ -940,12 +940,12 @@ fn begin_finalize(
             update_snapshot(shared, |s| {
                 s.phase = ScanPhase::Finalizing {
                     elapsed_s: 0.0,
-                    note: "Downloading, refining & syncing map to all trackers...".to_string(),
+                    note: "正在下载、优化地图并同步到所有追踪器...".to_string(),
                 };
             });
         }
         Err(e) => {
-            let msg = format!("End_Map_Creation failed: {e}");
+            let msg = format!("End_Map_Creation 失败：{e}");
             push_log(shared, LogLevel::Error, format!("[Room Scan] {msg}"));
             play_tones(audio_beeps, &[(340, 260)]);
             update_snapshot(shared, |s| s.phase = ScanPhase::Error { message: msg });
