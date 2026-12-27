@@ -22,8 +22,15 @@ pub struct DashboardOverlay {
     main_handle: u64,
     thumb_handle: u64,
     gl: Arc<glow::Context>,
+    // egui 先渲染到 raw_*（GL 坐标系，内容上下正常）；
+    // 再经翻转着色器拷到 color_tex，使纹理第 0 行就是画面顶部，
+    // 配合标准的 {0,0,1,1} 纹理边界，SteamVR 叠加层中方向正确。
+    raw_fbo: glow::Framebuffer,
+    raw_tex: glow::Texture,
     fbo: glow::Framebuffer,
     color_tex: glow::Texture,
+    flip_program: glow::Program,
+    flip_vao: glow::VertexArray,
     painter: egui_glow::Painter,
     ctx: egui::Context,
     start_time: Instant,
@@ -42,21 +49,27 @@ impl DashboardOverlay {
         api.set_flag(main_handle, VR_OVERLAY_FLAG_SEND_DISCRETE_SCROLL, true);
         api.set_flag(main_handle, VR_OVERLAY_FLAG_SEND_SMOOTH_SCROLL, true);
         api.set_mouse_scale(main_handle, OVERLAY_W as f32, OVERLAY_H as f32);
-        // OpenGL FBO origin is bottom-left; OpenVR expects UV min at upper-left, UV max at lower-right.
+        // 输出纹理已预先翻转好方向，使用标准 UV 边界即可。
         api.set_texture_bounds(
             main_handle,
             VrTextureBounds {
                 u_min: 0.0,
-                v_min: 1.0,
+                v_min: 0.0,
                 u_max: 1.0,
-                v_max: 0.0,
+                v_max: 1.0,
             },
         );
 
         let icon = generate_dashboard_icon(128);
         api.set_raw_rgba(thumb_handle, &icon, 128, 128);
 
+        let (raw_fbo, raw_tex) = unsafe { create_offscreen_target(&gl, OVERLAY_W, OVERLAY_H)? };
         let (fbo, color_tex) = unsafe { create_offscreen_target(&gl, OVERLAY_W, OVERLAY_H)? };
+        let flip_program = unsafe { create_flip_program(&gl)? };
+        let flip_vao = unsafe {
+            gl.create_vertex_array()
+                .map_err(|e| format!("create_vertex_array：{e}"))?
+        };
         let painter = egui_glow::Painter::new(gl.clone(), "", None, false)
             .map_err(|e| format!("egui_glow::Painter 初始化失败：{e}"))?;
 
@@ -68,8 +81,12 @@ impl DashboardOverlay {
             main_handle,
             thumb_handle,
             gl,
+            raw_fbo,
+            raw_tex,
             fbo,
             color_tex,
+            flip_program,
+            flip_vao,
             painter,
             ctx,
             start_time: Instant::now(),
@@ -148,8 +165,9 @@ impl DashboardOverlay {
         let primitives = self.ctx.tessellate(full_output.shapes, 1.0);
 
         unsafe {
+            // 1) egui 画到原始离屏纹理
             self.gl
-                .bind_framebuffer(glow::FRAMEBUFFER, Some(self.fbo));
+                .bind_framebuffer(glow::FRAMEBUFFER, Some(self.raw_fbo));
             self.gl.disable(glow::SCISSOR_TEST);
             self.gl
                 .viewport(0, 0, OVERLAY_W as i32, OVERLAY_H as i32);
@@ -162,6 +180,29 @@ impl DashboardOverlay {
                 &primitives,
                 &full_output.textures_delta,
             );
+
+            // 2) 垂直翻转到提交给 SteamVR 的纹理（顶部存到第 0 行）
+            self.gl
+                .bind_framebuffer(glow::FRAMEBUFFER, Some(self.fbo));
+            self.gl.disable(glow::SCISSOR_TEST);
+            self.gl.disable(glow::BLEND);
+            self.gl.disable(glow::DEPTH_TEST);
+            self.gl
+                .viewport(0, 0, OVERLAY_W as i32, OVERLAY_H as i32);
+            self.gl.clear_color(0.08, 0.09, 0.11, 1.0);
+            self.gl.clear(glow::COLOR_BUFFER_BIT);
+
+            self.gl.use_program(Some(self.flip_program));
+            self.gl.active_texture(glow::TEXTURE0);
+            self.gl.bind_texture(glow::TEXTURE_2D, Some(self.raw_tex));
+            if let Some(loc) = self.gl.get_uniform_location(self.flip_program, "u_tex") {
+                self.gl.uniform_1_i32(Some(&loc), 0);
+            }
+            self.gl.bind_vertex_array(Some(self.flip_vao));
+            self.gl.draw_arrays(glow::TRIANGLES, 0, 3);
+            self.gl.bind_vertex_array(None);
+            self.gl.bind_texture(glow::TEXTURE_2D, None);
+            self.gl.use_program(None);
 
             self.gl.flush();
             self.gl.bind_framebuffer(glow::FRAMEBUFFER, None);
@@ -184,6 +225,10 @@ impl Drop for DashboardOverlay {
         self.api.destroy_overlay(self.thumb_handle);
         self.painter.destroy();
         unsafe {
+            self.gl.delete_vertex_array(self.flip_vao);
+            self.gl.delete_program(self.flip_program);
+            self.gl.delete_framebuffer(self.raw_fbo);
+            self.gl.delete_texture(self.raw_tex);
             self.gl.delete_framebuffer(self.fbo);
             self.gl.delete_texture(self.color_tex);
         }
@@ -244,6 +289,70 @@ unsafe fn create_offscreen_target(
     }
 
     Ok((fbo, tex))
+}
+
+const FLIP_VERT: &str = r#"#version 140
+out vec2 v_uv;
+void main() {
+    vec2 p = vec2((gl_VertexID == 1) ? 3.0 : -1.0,
+                  (gl_VertexID == 2) ? 3.0 : -1.0);
+    v_uv = p * 0.5 + 0.5;
+    gl_Position = vec4(p, 0.0, 1.0);
+}
+"#;
+
+const FLIP_FRAG: &str = r#"#version 140
+uniform sampler2D u_tex;
+in vec2 v_uv;
+out vec4 frag_color;
+void main() {
+    vec2 uv = clamp(v_uv, 0.0, 1.0);
+    frag_color = texture(u_tex, vec2(uv.x, 1.0 - uv.y));
+}
+"#;
+
+unsafe fn compile_shader(
+    gl: &glow::Context,
+    kind: u32,
+    src: &str,
+) -> Result<glow::Shader, String> {
+    let shader = gl
+        .create_shader(kind)
+        .map_err(|e| format!("create_shader：{e}"))?;
+    gl.shader_source(shader, src);
+    gl.compile_shader(shader);
+    if !gl.get_shader_compile_status(shader) {
+        let log = gl.get_shader_info_log(shader);
+        gl.delete_shader(shader);
+        return Err(format!("叠加层翻转着色器编译失败：{log}"));
+    }
+    Ok(shader)
+}
+
+unsafe fn create_flip_program(gl: &glow::Context) -> Result<glow::Program, String> {
+    let vs = compile_shader(gl, glow::VERTEX_SHADER, FLIP_VERT)?;
+    let fs = compile_shader(gl, glow::FRAGMENT_SHADER, FLIP_FRAG)?;
+    let program = gl
+        .create_program()
+        .map_err(|e| format!("create_program：{e}"))?;
+    gl.attach_shader(program, vs);
+    gl.attach_shader(program, fs);
+    gl.link_program(program);
+    let linked = gl.get_program_link_status(program);
+    let log = if linked {
+        String::new()
+    } else {
+        gl.get_program_info_log(program)
+    };
+    gl.detach_shader(program, vs);
+    gl.detach_shader(program, fs);
+    gl.delete_shader(vs);
+    gl.delete_shader(fs);
+    if !linked {
+        gl.delete_program(program);
+        return Err(format!("叠加层翻转着色器链接失败：{log}"));
+    }
+    Ok(program)
 }
 
 /// Generates a crisp 128x128 RGBA dashboard tab icon (dark rounded square + cyan calibration rings & 3 tracker dots).

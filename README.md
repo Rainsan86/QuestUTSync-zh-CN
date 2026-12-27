@@ -1,7 +1,5 @@
 # QuestUTSync
 
-English | [简体中文](README.zh-CN.md)
-
 Standalone **HTC Vive Ultimate Tracker** manager & hands-free playspace synchronizer for inside-out VR headsets (Meta Quest Pro, Quest 3/3S, Quest 2) in SteamVR — written in Rust with a SpaceCalibrator-inspired desktop UI and native SteamVR Dashboard Overlay.
 
 Launch **without opening HTC VIVE Hub**: QuestUTSync silently starts `ViveTrackerServer.exe` in standalone mode, lets you **pair trackers** to dongle slots 1–5, run a **hands-free audio-guided room scan**, and **calibrate your playspace in 2 seconds** with a single leg lift.
